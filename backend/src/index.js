@@ -46,16 +46,17 @@ app.get('/api/stream', async (req, res) => {
   const fallbackResult = resolveEmbedStreams(tmdb_id, title, year);
 
   // 3. Gabungkan server jika LK21 berhasil, atau gunakan fallback jika LK21 gagal/diblokir
-  if (lk21Result && lk21Result.success && lk21Result.servers.length > 0) {
-    // Gabungkan server LK21 di urutan awal, lalu server backup
-    const allServers = [
+    // Prioritaskan direct streams (HLS/MP4) untuk ExoPlayer native playback
+    const nativeStreams = fallbackResult.servers.filter(s => s.type !== 'embed');
+    const embedStreams = [
       ...lk21Result.servers,
-      ...fallbackResult.servers
+      ...fallbackResult.servers.filter(s => s.type === 'embed')
     ];
+    const allServers = [...nativeStreams, ...embedStreams];
 
     return res.json({
       success: true,
-      source: 'LK21 + MultiEmbed',
+      source: 'Direct Stream + LK21',
       title: lk21Result.movieTitle || title,
       year: year || null,
       primaryStreamUrl: allServers[0].url,

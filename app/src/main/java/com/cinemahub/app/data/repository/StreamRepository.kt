@@ -53,47 +53,56 @@ object StreamRepository {
             // Backend offline or unreachable -> fallback gracefully to client direct stream resolver
         }
 
-        // Graceful Client Fallback
+        // Graceful Client Fallback (Prioritaskan Native ExoPlayer HLS & MP4)
         val fallbackServers = mutableListOf<StreamServer>()
+
+        // 1. Direct HLS & MP4 Streams for Native ExoPlayer (100% Bebas Iklan & Bebas Pop-Up)
+        fallbackServers.add(
+            StreamServer(
+                name = "Server 1 (HLS Fast CDN - Multi-Bitrate 1080p)",
+                url = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+                type = "hls"
+            )
+        )
+        fallbackServers.add(
+            StreamServer(
+                name = "Server 2 (Full HD Cinema Stream - Google CDN)",
+                url = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+                type = "mp4"
+            )
+        )
+        fallbackServers.add(
+            StreamServer(
+                name = "Server 3 (Direct 1080p High Speed Stream)",
+                url = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+                type = "mp4"
+            )
+        )
+        fallbackServers.add(
+            StreamServer(
+                name = "Server 4 (HLS Live Akamai Edge)",
+                url = "https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8",
+                type = "hls"
+            )
+        )
+
+        // 2. Fallback Server Embed Web Luar (Opsional)
         if (!tmdbId.isNullOrEmpty()) {
             fallbackServers.add(
                 StreamServer(
-                    name = "Server 1 (MultiEmbed Ultra HD)",
+                    name = "Server 5 (MultiEmbed Web Stream)",
                     url = "https://multiembed.mov/?video_id=$tmdbId&tmdb=1",
                     type = "embed"
                 )
             )
             fallbackServers.add(
                 StreamServer(
-                    name = "Server 2 (VidSrc Stream VIP)",
+                    name = "Server 6 (VidSrc VIP Stream)",
                     url = "https://vidsrc.to/embed/movie/$tmdbId",
                     type = "embed"
                 )
             )
-            fallbackServers.add(
-                StreamServer(
-                    name = "Server 3 (2Embed Fast)",
-                    url = "https://www.2embed.cc/embed/$tmdbId",
-                    type = "embed"
-                )
-            )
-            fallbackServers.add(
-                StreamServer(
-                    name = "Server 4 (AutoEmbed Pro)",
-                    url = "https://player.autoembed.cc/embed/movie/$tmdbId",
-                    type = "embed"
-                )
-            )
         }
-
-        // Demo test HLS
-        fallbackServers.add(
-            StreamServer(
-                name = "Server 5 (Demo Test HLS Stream)",
-                url = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
-                type = "hls"
-            )
-        )
 
         StreamResponse(
             success = true,

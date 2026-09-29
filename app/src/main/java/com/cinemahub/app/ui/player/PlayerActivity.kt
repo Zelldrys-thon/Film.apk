@@ -58,7 +58,9 @@ class PlayerActivity : AppCompatActivity() {
 
         val servers = streamResponse?.servers.orEmpty()
         if (servers.isNotEmpty()) {
-            loadServer(0)
+            val firstNativeIndex = servers.indexOfFirst { it.type != "embed" }
+            val startIndex = if (firstNativeIndex >= 0) firstNativeIndex else 0
+            loadServer(startIndex)
         } else {
             Toast.makeText(this, "Tidak ada server video yang tersedia", Toast.LENGTH_SHORT).show()
             finish()
@@ -183,10 +185,63 @@ class PlayerActivity : AppCompatActivity() {
         settings.javaScriptCanOpenWindowsAutomatically = false
         settings.setSupportMultipleWindows(false)
 
+        webView.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message?
+            ): Boolean {
+                return false // Blokir pembuatan popup window baru
+            }
+        }
+
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 binding.pbPlayerLoading.visibility = View.GONE
+            }
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: android.webkit.WebResourceRequest?
+            ): Boolean {
+                val uri = request?.url ?: return false
+                val scheme = uri.scheme?.lowercase() ?: ""
+                val host = uri.host?.lowercase() ?: ""
+                val urlString = uri.toString().lowercase()
+
+                // 1. Blokir semua skema non-http/https (intent://, market://, dll)
+                // Ini mencegah error net::ERR_UNKNOWN_URL_SCHEME
+                if (scheme != "http" && scheme != "https") {
+                    return true // Telan dan abaikan redirect intent ilegal
+                }
+
+                // 2. Blokir domain iklan, popunder, dan redirect slot/judi
+                val blockedAdKeywords = listOf(
+                    "pyppo", "adclick", "popads", "bet", "slot", "judi", "casino",
+                    "tracker", "analytics", "doubleclick", "syndication", "direct-link",
+                    "onclick", "onclickads", "propellerads", "adsterra"
+                )
+
+                if (blockedAdKeywords.any { host.contains(it) || urlString.contains(it) }) {
+                    return true // Blokir navigasi iklan
+                }
+
+                return false // Izinkan player memuat video
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                errorCode: Int,
+                description: String?,
+                failingUrl: String?
+            ) {
+                // Abaikan error skema eksternal agar tidak memunculkan halaman error Android
+                if (failingUrl?.startsWith("intent:") == true || errorCode == ERROR_UNSUPPORTED_SCHEME) {
+                    return
+                }
+                super.onReceivedError(view, errorCode, description, failingUrl)
             }
         }
         binding.pbPlayerLoading.visibility = View.VISIBLE
