@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">CineHub</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_search">Pencarian</string>
+    <string name="featured_title">Film Unggulan</string>
+    <string name="popular_movies">Film Populer</string>
+    <string name="latest_movies">Film Terbaru</string>
+    <string name="search_hint">Cari judul film, sutradara, genre...</string>
+    <string name="search_empty_title">Film Tidak Ditemukan</string>
+    <string name="search_empty_desc">Coba gunakan kata kunci lain untuk mencari film favoritmu.</string>
+    <string name="search_initial_title">Jelajahi Dunia Sinema</string>
+    <string name="search_initial_desc">Ketik judul film favorit untuk mulai mencari koleksi bioskop.</string>
+    <string name="btn_watch">Tonton Film</string>
+    <string name="btn_detail">Detail Lengkap</string>
+    <string name="synopsis_title">Sinopsis</string>
+    <string name="cast_title">Pemeran</string>
+    <string name="info_title">Informasi Film</string>
+    <string name="director">Sutradara</string>
+    <string name="duration">Durasi</string>
+    <string name="release_year">Tahun Rilis</string>
+    <string name="rating">Rating</string>
+    <string name="watch_coming_soon">Fitur menonton akan tersedia pada tahap berikutnya (sumber legal).</string>
+</resources>
