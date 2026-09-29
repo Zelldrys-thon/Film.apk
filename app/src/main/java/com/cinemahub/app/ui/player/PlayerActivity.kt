@@ -184,8 +184,38 @@ class PlayerActivity : AppCompatActivity() {
         settings.mediaPlaybackRequiresUserGesture = false
         settings.javaScriptCanOpenWindowsAutomatically = false
         settings.setSupportMultipleWindows(false)
+        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = true
+
+        var customView: View? = null
+        var customViewCallback: android.webkit.WebChromeClient.CustomViewCallback? = null
 
         webView.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (customView != null) {
+                    onHideCustomView()
+                    return
+                }
+                customView = view
+                customViewCallback = callback
+                binding.layoutPlayerToolbar.visibility = View.GONE
+                (window.decorView as android.widget.FrameLayout).addView(
+                    customView,
+                    android.widget.FrameLayout.LayoutParams(
+                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+
+            override fun onHideCustomView() {
+                if (customView == null) return
+                binding.layoutPlayerToolbar.visibility = View.VISIBLE
+                (window.decorView as android.widget.FrameLayout).removeView(customView)
+                customView = null
+                customViewCallback?.onCustomViewHidden()
+            }
+
             override fun onCreateWindow(
                 view: WebView?,
                 isDialog: Boolean,

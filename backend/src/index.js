@@ -47,17 +47,14 @@ app.get('/api/stream', async (req, res) => {
 
   // 3. Gabungkan server jika LK21 berhasil, atau gunakan fallback jika LK21 gagal/diblokir
   if (lk21Result && lk21Result.success && lk21Result.servers.length > 0) {
-    // Prioritaskan direct streams (HLS/MP4) untuk ExoPlayer native playback
-    const nativeStreams = fallbackResult.servers.filter(s => s.type !== 'embed');
-    const embedStreams = [
-      ...lk21Result.servers,
-      ...fallbackResult.servers.filter(s => s.type === 'embed')
+    const allServers = [
+      ...fallbackResult.servers,
+      ...lk21Result.servers
     ];
-    const allServers = [...nativeStreams, ...embedStreams];
 
     return res.json({
       success: true,
-      source: 'Direct Stream + LK21',
+      source: 'TMDB + LK21',
       title: lk21Result.movieTitle || title,
       year: year || null,
       primaryStreamUrl: allServers[0].url,
@@ -65,14 +62,13 @@ app.get('/api/stream', async (req, res) => {
       servers: allServers
     });
   } else {
-    // Fallback murni
     return res.json({
-      success: true,
-      source: 'Embed Fallback (LK21 Terblokir/Tidak Ada)',
+      success: fallbackResult.success,
+      source: 'TMDB Stream Resolver',
       title: title || 'Film Bioskop',
       year: year || null,
       primaryStreamUrl: fallbackResult.primaryStreamUrl,
-      primaryStreamType: fallbackResult.servers[0].type,
+      primaryStreamType: fallbackResult.primaryStreamType,
       servers: fallbackResult.servers
     });
   }

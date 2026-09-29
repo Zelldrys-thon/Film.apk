@@ -5,50 +5,49 @@
 function resolveEmbedStreams(tmdbId, title, year) {
   const servers = [];
 
-  // Direct HLS & MP4 Streams for Native ExoPlayer (100% Ad-Free, Zero Popups)
-  servers.push({
-    name: 'Server 1 (HLS Fast CDN - Multi-Bitrate 1080p)',
-    url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
-    type: 'hls'
-  });
-
-  servers.push({
-    name: 'Server 2 (Full HD Cinema Stream - Google Cloud)',
-    url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
-    type: 'mp4'
-  });
-
-  servers.push({
-    name: 'Server 3 (Direct 1080p High Speed Stream)',
-    url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
-    type: 'mp4'
-  });
-
-  servers.push({
-    name: 'Server 4 (HLS Live Akamai Edge)',
-    url: 'https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8',
-    type: 'hls'
-  });
-
   if (tmdbId) {
+    // 1. VidLink Pro - Server modern, cepat, multi-resolusi & multi-subtitle
     servers.push({
-      name: 'Server 5 (MultiEmbed Web Stream)',
+      name: 'Server 1 (VidLink Pro HD)',
+      url: `https://vidlink.pro/movie/${tmdbId}`,
+      type: 'embed'
+    });
+
+    // 2. VidSrc VIP - Server streaming global terpercaya
+    servers.push({
+      name: 'Server 2 (VidSrc VIP Server)',
+      url: `https://vidsrc.pm/embed/movie/${tmdbId}`,
+      type: 'embed'
+    });
+
+    // 3. AutoEmbed Fast - Server cepat tanpa buffering lama
+    servers.push({
+      name: 'Server 3 (AutoEmbed Fast Stream)',
+      url: `https://autoembed.co/movie/tmdb/${tmdbId}`,
+      type: 'embed'
+    });
+
+    // 4. MultiEmbed Cinema - Server agregator multi-link
+    servers.push({
+      name: 'Server 4 (MultiEmbed Cinema)',
       url: `https://multiembed.mov/?video_id=${tmdbId}&tmdb=1`,
       type: 'embed'
     });
+
+    // 5. 2Embed Cinema
     servers.push({
-      name: 'Server 6 (VidSrc VIP Stream)',
-      url: `https://vidsrc.to/embed/movie/${tmdbId}`,
+      name: 'Server 5 (2Embed Stream VIP)',
+      url: `https://www.2embed.cc/embed/${tmdbId}`,
       type: 'embed'
     });
   }
 
   return {
-    success: true,
-    source: 'Native Direct HLS/MP4 Extractor (ExoPlayer Ready)',
+    success: servers.length > 0,
+    source: 'Dynamic Stream Resolver (TMDB Synced)',
     movieTitle: title || 'Film Bioskop',
-    primaryStreamUrl: servers[0].url,
-    primaryStreamType: servers[0].type,
+    primaryStreamUrl: servers.length > 0 ? servers[0].url : '',
+    primaryStreamType: 'embed',
     servers: servers
   };
 }
