@@ -6,24 +6,24 @@ function resolveEmbedStreams(tmdbId, title, year) {
   const servers = [];
 
   if (tmdbId) {
-    // 1. VidLink Pro - Server modern, cepat, multi-resolusi & multi-subtitle
+    // 1. VidSrc VIP - Server streaming film global terpercaya, stabil, minim iklan
     servers.push({
-      name: 'Server 1 (VidLink Pro HD)',
-      url: `https://vidlink.pro/movie/${tmdbId}`,
-      type: 'embed'
-    });
-
-    // 2. VidSrc VIP - Server streaming global terpercaya
-    servers.push({
-      name: 'Server 2 (VidSrc VIP Server)',
+      name: 'Server 1 (VidSrc VIP Server)',
       url: `https://vidsrc.pm/embed/movie/${tmdbId}`,
       type: 'embed'
     });
 
-    // 3. AutoEmbed Fast - Server cepat tanpa buffering lama
+    // 2. AutoEmbed Fast - Server cepat tanpa buffering lama
     servers.push({
-      name: 'Server 3 (AutoEmbed Fast Stream)',
+      name: 'Server 2 (AutoEmbed Fast Stream)',
       url: `https://autoembed.co/movie/tmdb/${tmdbId}`,
+      type: 'embed'
+    });
+
+    // 3. VidLink Pro - Server alternatif
+    servers.push({
+      name: 'Server 3 (VidLink Pro HD)',
+      url: `https://vidlink.pro/movie/${tmdbId}`,
       type: 'embed'
     });
 

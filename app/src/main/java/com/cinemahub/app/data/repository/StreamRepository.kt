@@ -59,22 +59,22 @@ object StreamRepository {
         if (!tmdbId.isNullOrEmpty()) {
             fallbackServers.add(
                 StreamServer(
-                    name = "Server 1 (VidLink Pro HD)",
-                    url = "https://vidlink.pro/movie/$tmdbId",
-                    type = "embed"
-                )
-            )
-            fallbackServers.add(
-                StreamServer(
-                    name = "Server 2 (VidSrc VIP Server)",
+                    name = "Server 1 (VidSrc VIP Server)",
                     url = "https://vidsrc.pm/embed/movie/$tmdbId",
                     type = "embed"
                 )
             )
             fallbackServers.add(
                 StreamServer(
-                    name = "Server 3 (AutoEmbed Fast)",
+                    name = "Server 2 (AutoEmbed Fast Stream)",
                     url = "https://autoembed.co/movie/tmdb/$tmdbId",
+                    type = "embed"
+                )
+            )
+            fallbackServers.add(
+                StreamServer(
+                    name = "Server 3 (VidLink Pro HD)",
+                    url = "https://vidlink.pro/movie/$tmdbId",
                     type = "embed"
                 )
             )

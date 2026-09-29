@@ -226,10 +226,84 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
 
+        val targetUri = Uri.parse(url)
+        val allowedHost = targetUri.host?.lowercase() ?: ""
+
         webView.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                // Injeksi awal untuk membendung window.open sebelum script halaman dieksekusi
+                view?.evaluateJavascript(
+                    """
+                    (function() {
+                        window.open = function() { return null; };
+                        try { Object.freeze(window.open); } catch(e) {}
+                    })();
+                    """.trimIndent(),
+                    null
+                )
+            }
+
+            override fun onPageFinished(view: WebView?, finishedUrl: String?) {
+                super.onPageFinished(view, finishedUrl)
                 binding.pbPlayerLoading.visibility = View.GONE
+
+                // Injeksi script untuk mematikan popup window dan menghapus banner iklan/e-commerce
+                view?.evaluateJavascript(
+                    """
+                    (function() {
+                        window.open = function() { return null; };
+                        var removeAds = function() {
+                            var selectors = 'a[href*="shopee"], a[href*="lazada"], a[href*="tokopedia"], a[href*="affiliate"], [id*="pop"], [class*="pop"], [id*="banner"], [class*="banner"]';
+                            var ads = document.querySelectorAll(selectors);
+                            ads.forEach(function(el) { el.remove(); });
+                        };
+                        removeAds();
+                        setInterval(removeAds, 2000);
+                    })();
+                    """.trimIndent(),
+                    null
+                )
+            }
+
+            private fun handleUrlOverride(uri: Uri, isMainFrame: Boolean): Boolean {
+                val scheme = uri.scheme?.lowercase() ?: ""
+                val host = uri.host?.lowercase() ?: ""
+                val urlString = uri.toString().lowercase()
+
+                // 1. Blokir semua skema non-http/https (intent://, market://, shopee://, dll)
+                if (scheme != "http" && scheme != "https") {
+                    return true // Telan dan abaikan redirect intent ilegal
+                }
+
+                // 2. Blokir domain iklan, popunder, e-commerce hijacking (Shopee, Lazada, dll)
+                val blockedAdKeywords = listOf(
+                    "shopee", "shp.ee", "lazada", "tokopedia", "blibli", "affiliate", "involve",
+                    "pyppo", "adclick", "popads", "bet", "slot", "judi", "casino",
+                    "tracker", "analytics", "doubleclick", "syndication", "direct-link",
+                    "onclick", "onclickads", "propellerads", "adsterra", "criteo", "adnxs",
+                    "shopeemobile", "s.shopee"
+                )
+
+                if (blockedAdKeywords.any { host.contains(it) || urlString.contains(it) }) {
+                    return true // Blokir navigasi iklan atau Shopee redirect
+                }
+
+                // 3. Strict Host-Locking: Jika navigasi mencoba keluar dari host film
+                if (isMainFrame && allowedHost.isNotEmpty()) {
+                    val isHostAllowed = host == allowedHost || host.endsWith(".$allowedHost")
+                    if (!isHostAllowed) {
+                        return true // Tolak redirect ke luar host film (mencegah layar dibajak Shopee)
+                    }
+                }
+
+                return false // Izinkan player memuat video
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                if (url == null) return false
+                return handleUrlOverride(Uri.parse(url), isMainFrame = true)
             }
 
             override fun shouldOverrideUrlLoading(
@@ -237,28 +311,34 @@ class PlayerActivity : AppCompatActivity() {
                 request: android.webkit.WebResourceRequest?
             ): Boolean {
                 val uri = request?.url ?: return false
-                val scheme = uri.scheme?.lowercase() ?: ""
+                val isMainFrame = request.isForMainFrame
+                return handleUrlOverride(uri, isMainFrame)
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: android.webkit.WebResourceRequest?
+            ): android.webkit.WebResourceResponse? {
+                val uri = request?.url ?: return null
                 val host = uri.host?.lowercase() ?: ""
                 val urlString = uri.toString().lowercase()
 
-                // 1. Blokir semua skema non-http/https (intent://, market://, dll)
-                // Ini mencegah error net::ERR_UNKNOWN_URL_SCHEME
-                if (scheme != "http" && scheme != "https") {
-                    return true // Telan dan abaikan redirect intent ilegal
-                }
-
-                // 2. Blokir domain iklan, popunder, dan redirect slot/judi
                 val blockedAdKeywords = listOf(
+                    "shopee", "shp.ee", "lazada", "tokopedia", "affiliate", "involve",
                     "pyppo", "adclick", "popads", "bet", "slot", "judi", "casino",
-                    "tracker", "analytics", "doubleclick", "syndication", "direct-link",
-                    "onclick", "onclickads", "propellerads", "adsterra"
+                    "propellerads", "adsterra", "doubleclick", "adnxs"
                 )
 
                 if (blockedAdKeywords.any { host.contains(it) || urlString.contains(it) }) {
-                    return true // Blokir navigasi iklan
+                    // Kembalikan response kosong agar script iklan tidak pernah diunduh
+                    return android.webkit.WebResourceResponse(
+                        "text/plain",
+                        "utf-8",
+                        java.io.ByteArrayInputStream(ByteArray(0))
+                    )
                 }
 
-                return false // Izinkan player memuat video
+                return super.shouldInterceptRequest(view, request)
             }
 
             override fun onReceivedError(
@@ -267,7 +347,7 @@ class PlayerActivity : AppCompatActivity() {
                 description: String?,
                 failingUrl: String?
             ) {
-                // Abaikan error skema eksternal agar tidak memunculkan halaman error Android
+                // Abaikan error skema eksternal atau URL iklan yang dicegat
                 if (failingUrl?.startsWith("intent:") == true || errorCode == ERROR_UNSUPPORTED_SCHEME) {
                     return
                 }
