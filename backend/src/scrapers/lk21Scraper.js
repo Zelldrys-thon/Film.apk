@@ -1,12 +1,13 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
 
-// Daftar mirror domain LK21 yang sering aktif atau berganti
+// Daftar mirror domain LK21/Dunia21 yang sering aktif atau berganti
 const LK21_MIRRORS = [
   'https://tv.lk21official.my',
   'https://lk21official.cx',
   'https://lk21.lat',
-  'https://layarkaca21.uno'
+  'https://layarkaca21.uno',
+  'https://tv2.lk21official.cx'
 ];
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
@@ -41,7 +42,7 @@ async function scrapeLK21(title, year) {
           'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
           'Referer': mirror
         },
-        timeout: 8000
+        timeout: 3500
       });
 
       const $ = cheerio.load(response.data);
