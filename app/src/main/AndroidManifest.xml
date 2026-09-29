@@ -31,13 +31,26 @@
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
 
-        <!-- Cinema Fullscreen Player Activity -->
+        <!-- Cinema Fullscreen Player Activity (Native ExoPlayer) -->
         <activity
             android:name=".ui.player.PlayerActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:hardwareAccelerated="true"
             android:exported="false"
             android:theme="@style/Theme.FilmAPK" />
+
+        <!-- Settings Activity -->
+        <activity
+            android:name=".ui.settings.SettingsActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <!-- Search Activity -->
+        <activity
+            android:name=".ui.search.SearchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateVisible|adjustResize"
+            android:parentActivityName=".ui.MainActivity" />
 
         <!-- FileProvider for In-App Auto Update APK Installation -->
         <provider

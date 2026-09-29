@@ -35,6 +35,7 @@ class MovieDetailActivity : AppCompatActivity() {
     private var currentMovieId: String? = null
     private var currentTrailerKey: String? = null
     private var currentMovie: Movie? = null
+    private val wishlistManager by lazy { com.cinemahub.app.core.wishlist.WishlistManager.getInstance(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +58,16 @@ class MovieDetailActivity : AppCompatActivity() {
     private fun setupListeners() {
         binding.btnBack.setOnClickListener {
             finish()
+        }
+
+        binding.btnWishlist.setOnClickListener {
+            val movie = currentMovie
+            if (movie != null) {
+                val added = wishlistManager.toggleWishlist(movie)
+                updateWishlistIcon(added)
+                val msg = if (added) "Ditambahkan ke Wishlist Profil" else "Dihapus dari Wishlist Profil"
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            }
         }
 
         binding.btnRetryDetail.setOnClickListener {
@@ -144,6 +155,9 @@ class MovieDetailActivity : AppCompatActivity() {
         currentMovie = movie
         currentTrailerKey = movie.trailerKey
 
+        val isSaved = wishlistManager.isWishlisted(movie.id)
+        updateWishlistIcon(isSaved)
+
         // Backdrop & Poster
         binding.ivDetailBackdrop.load(movie.backdropUrl.ifEmpty { movie.posterUrl }) {
             crossfade(true)
@@ -210,5 +224,15 @@ class MovieDetailActivity : AppCompatActivity() {
         // Additional Info
         binding.tvDetailDirector.text = movie.director
         binding.tvDetailGenreText.text = movie.genres.joinToString(", ")
+    }
+
+    private fun updateWishlistIcon(isWishlisted: Boolean) {
+        if (isWishlisted) {
+            binding.btnWishlist.setImageResource(R.drawable.ic_bookmark_filled)
+            binding.btnWishlist.contentDescription = "Hapus dari Wishlist"
+        } else {
+            binding.btnWishlist.setImageResource(R.drawable.ic_bookmark)
+            binding.btnWishlist.contentDescription = "Simpan ke Wishlist"
+        }
     }
 }

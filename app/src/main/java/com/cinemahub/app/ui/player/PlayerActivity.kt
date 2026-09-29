@@ -2,20 +2,24 @@ package com.cinemahub.app.ui.player
 
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
-import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.datasource.DefaultDataSource
 import com.cinemahub.app.data.model.StreamResponse
 import com.cinemahub.app.data.model.StreamServer
 import com.cinemahub.app.databinding.ActivityPlayerBinding
@@ -30,8 +34,8 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var binding: ActivityPlayerBinding
     private var streamResponse: StreamResponse? = null
     private var currentServerIndex = 0
+    private var exoPlayer: ExoPlayer? = null
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
@@ -49,7 +53,7 @@ class PlayerActivity : AppCompatActivity() {
 
         binding.tvPlayerTitle.text = movieTitle
 
-        setupWebView()
+        setupExoPlayer()
         setupListeners()
 
         val servers = streamResponse?.servers.orEmpty()
@@ -61,64 +65,60 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
-        val webView = binding.wvPlayer
-        val settings = webView.settings
+    private fun enableImmersiveMode() {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.mediaPlaybackRequiresUserGesture = false
-        settings.databaseEnabled = true
-        settings.loadWithOverviewMode = true
-        settings.useWideViewPort = true
-        settings.allowFileAccess = false
-        settings.cacheMode = WebSettings.LOAD_DEFAULT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let { controller ->
+                controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                controller.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            )
+        }
+    }
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                if (newProgress >= 80) {
-                    binding.pbPlayerLoading.visibility = View.GONE
+    private fun setupExoPlayer() {
+        val player = ExoPlayer.Builder(this).build()
+        binding.exoPlayerView.player = player
+
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> {
+                        binding.pbPlayerLoading.visibility = View.VISIBLE
+                        binding.layoutPlayerError.visibility = View.GONE
+                    }
+                    Player.STATE_READY -> {
+                        binding.pbPlayerLoading.visibility = View.GONE
+                        binding.layoutPlayerError.visibility = View.GONE
+                    }
+                    Player.STATE_ENDED -> {
+                        binding.pbPlayerLoading.visibility = View.GONE
+                    }
+                    Player.STATE_IDLE -> {
+                        // Idle state
+                    }
                 }
             }
-        }
 
-        webView.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                super.onPageStarted(view, url, favicon)
-                binding.pbPlayerLoading.visibility = View.VISIBLE
-            }
-
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
+            override fun onPlayerError(error: PlaybackException) {
                 binding.pbPlayerLoading.visibility = View.GONE
+                binding.layoutPlayerError.visibility = View.VISIBLE
+                binding.tvPlayerErrorDesc.text = "Gagal memutar stream (${error.errorCodeName}). Silakan coba server cadangan."
             }
+        })
 
-            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val uri = request?.url ?: return false
-                val urlString = uri.toString().lowercase()
-
-                // Smart AdBlocker / Pop-up Blocker:
-                // Blokir skema non-http(s) seperti intent://, market://, whatsapp://, tel://
-                val scheme = uri.scheme?.lowercase() ?: ""
-                if (scheme != "http" && scheme != "https") {
-                    return true // Block redirect
-                }
-
-                // Blokir domain iklan, popunder, dan judi yang sering ada di free hoster
-                val adKeywords = listOf(
-                    "adclick", "popads", "bet", "slot", "judi", "casino",
-                    "tracker", "analytics", "doubleclick", "syndication", "direct-link"
-                )
-
-                val host = uri.host?.lowercase() ?: ""
-                if (adKeywords.any { host.contains(it) || urlString.contains(it) }) {
-                    return true // Block ad redirect
-                }
-
-                return false // Izinkan player memuat video
-            }
-        }
+        exoPlayer = player
     }
 
     private fun setupListeners() {
@@ -127,6 +127,10 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         binding.btnSwitchServer.setOnClickListener {
+            showServerSelectionDialog()
+        }
+
+        binding.btnRetrySwitchServer.setOnClickListener {
             showServerSelectionDialog()
         }
     }
@@ -138,9 +142,55 @@ class PlayerActivity : AppCompatActivity() {
             val server = servers[index]
 
             binding.tvPlayerServerName.text = "Memutar: ${server.name}"
-            binding.pbPlayerLoading.visibility = View.VISIBLE
-            binding.wvPlayer.loadUrl(server.url)
+            binding.layoutPlayerError.visibility = View.GONE
+
+            if (server.type == "embed") {
+                // Gunakan WebView fallback jika server bertipe embed web
+                exoPlayer?.pause()
+                binding.exoPlayerView.visibility = View.GONE
+                binding.wvPlayer.visibility = View.VISIBLE
+                loadWebViewEmbed(server.url)
+            } else {
+                // Native ExoPlayer (HLS / MP4) - 100% Ad-Free, Zero Popups
+                binding.wvPlayer.visibility = View.GONE
+                binding.wvPlayer.stopLoading()
+                binding.exoPlayerView.visibility = View.VISIBLE
+
+                playMediaUrl(server.url)
+            }
         }
+    }
+
+    private fun playMediaUrl(url: String) {
+        val player = exoPlayer ?: return
+        binding.pbPlayerLoading.visibility = View.VISIBLE
+
+        val uri = Uri.parse(url)
+        val mediaItem = MediaItem.fromUri(uri)
+
+        player.setMediaItem(mediaItem)
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun loadWebViewEmbed(url: String) {
+        val webView = binding.wvPlayer
+        val settings = webView.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.mediaPlaybackRequiresUserGesture = false
+        settings.javaScriptCanOpenWindowsAutomatically = false
+        settings.setSupportMultipleWindows(false)
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                binding.pbPlayerLoading.visibility = View.GONE
+            }
+        }
+        binding.pbPlayerLoading.visibility = View.VISIBLE
+        webView.loadUrl(url)
     }
 
     private fun showServerSelectionDialog() {
@@ -159,35 +209,15 @@ class PlayerActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun enableImmersiveMode() {
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.let { controller ->
-                controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-                controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                or View.SYSTEM_UI_FLAG_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            )
-        }
+    override fun onPause() {
+        super.onPause()
+        exoPlayer?.pause()
     }
 
     override fun onDestroy() {
-        binding.wvPlayer.apply {
-            stopLoading()
-            loadUrl("about:blank")
-            clearHistory()
-            removeAllViews()
-            destroy()
-        }
         super.onDestroy()
+        exoPlayer?.release()
+        exoPlayer = null
+        binding.wvPlayer.destroy()
     }
 }

@@ -11,14 +11,16 @@ import com.cinemahub.app.core.updater.UpdateCheckResult
 import com.cinemahub.app.core.updater.UpdatePromptDialog
 import com.cinemahub.app.databinding.ActivityMainBinding
 import com.cinemahub.app.ui.home.HomeFragment
-import com.cinemahub.app.ui.search.SearchFragment
+import com.cinemahub.app.ui.profile.ProfileFragment
+import com.cinemahub.app.ui.trending.TrendingFragment
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val homeFragment = HomeFragment()
-    private val searchFragment = SearchFragment()
+    private val trendingFragment = TrendingFragment()
+    private val profileFragment = ProfileFragment()
     private var activeFragment: Fragment = homeFragment
 
     val appUpdateManager: AppUpdateManager by lazy { AppUpdateManager(this) }
@@ -36,8 +38,10 @@ class MainActivity : AppCompatActivity() {
     private fun setupNavigation(savedInstanceState: Bundle?) {
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
-                .add(R.id.navHostContainer, searchFragment, "SEARCH")
-                .hide(searchFragment)
+                .add(R.id.navHostContainer, profileFragment, "PROFILE")
+                .hide(profileFragment)
+                .add(R.id.navHostContainer, trendingFragment, "TRENDING")
+                .hide(trendingFragment)
                 .add(R.id.navHostContainer, homeFragment, "HOME")
                 .commit()
         }
@@ -48,8 +52,12 @@ class MainActivity : AppCompatActivity() {
                     switchFragment(homeFragment)
                     true
                 }
-                R.id.nav_search -> {
-                    switchFragment(searchFragment)
+                R.id.nav_trending -> {
+                    switchFragment(trendingFragment)
+                    true
+                }
+                R.id.nav_profile -> {
+                    switchFragment(profileFragment)
                     true
                 }
                 else -> false
@@ -65,10 +73,6 @@ class MainActivity : AppCompatActivity() {
                 .commit()
             activeFragment = targetFragment
         }
-    }
-
-    fun navigateToSearch() {
-        binding.bottomNavigation.selectedItemId = R.id.nav_search
     }
 
     private fun checkSilentUpdate() {

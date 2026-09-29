@@ -7,24 +7,82 @@
     android:background="@android:color/black"
     android:keepScreenOn="true">
 
-    <!-- Cinema WebView Video Player -->
+    <!-- 1. Native Media3 ExoPlayer (100% Bebas Iklan & Bebas Pop-up Slot) -->
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/exoPlayerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/black"
+        app:auto_show="true"
+        app:controller_layout_id="@layout/custom_exo_controls"
+        app:resize_mode="fit"
+        app:show_buffering="always"
+        app:show_timeout="4000"
+        app:surface_type="surface_view"
+        app:use_controller="true" />
+
+    <!-- 2. WebView Fallback (Hanya jika pengguna memilih server embed web luar) -->
     <WebView
         android:id="@+id/wvPlayer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@android:color/black" />
+        android:background="@android:color/black"
+        android:visibility="gone" />
 
     <!-- Loading Indicator -->
     <ProgressBar
         android:id="@+id/pbPlayerLoading"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
         android:layout_gravity="center"
         android:indeterminate="true"
         android:indeterminateTint="@color/cinema_primary"
-        android:visibility="visible" />
+        android:visibility="gone" />
 
-    <!-- Top Overlay Toolbar -->
+    <!-- Player Error Overlay -->
+    <LinearLayout
+        android:id="@+id/layoutPlayerError"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_card_badge"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-bold"
+            android:text="Server Mengalami Gangguan"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/tvPlayerErrorDesc"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="Stream terputus atau tidak merespons. Silakan beralih ke server lain."
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRetrySwitchServer"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginTop="14dp"
+            android:backgroundTint="@color/cinema_primary"
+            android:text="Pilih Server Cadangan"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            app:cornerRadius="8dp" />
+    </LinearLayout>
+
+    <!-- Top Overlay Toolbar (Back, Title, Server) -->
     <LinearLayout
         android:id="@+id/layoutPlayerToolbar"
         android:layout_width="match_parent"
@@ -71,7 +129,7 @@
                 android:fontFamily="sans-serif"
                 android:textColor="@color/cinema_accent"
                 android:textSize="11.5sp"
-                tools:text="Memutar: Server LK21 (VIP)" />
+                tools:text="Memutar: Server 1 (HLS Ultra Fast CDN)" />
         </LinearLayout>
 
         <!-- Server Switcher Button -->

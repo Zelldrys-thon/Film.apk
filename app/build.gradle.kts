@@ -87,4 +87,13 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     implementation("com.google.code.gson:gson:2.10.1")
+
+    // ExoPlayer (Media3 Native Video Player - 100% Ad-Free)
+    implementation("androidx.media3:media3-exoplayer:1.3.1")
+    implementation("androidx.media3:media3-ui:1.3.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.3.1")
+    implementation("androidx.media3:media3-datasource:1.3.1")
+
+    // Google Sign-In & Play Services Auth
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 }

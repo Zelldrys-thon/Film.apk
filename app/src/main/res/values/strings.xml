@@ -18,6 +18,8 @@
     <string name="director">Sutradara</string>
     <string name="duration">Durasi</string>
     <string name="release_year">Tahun Rilis</string>
-    <string name="rating">Rating</string>
+    <string name="clear_search">Hapus pencarian</string>
+    <string name="no_results_title">Film Tidak Ditemukan</string>
+    <string name="no_results_desc">Coba gunakan kata kunci lain untuk mencari film favoritmu.</string>
     <string name="watch_coming_soon">Fitur menonton akan tersedia pada tahap berikutnya (sumber legal).</string>
 </resources>

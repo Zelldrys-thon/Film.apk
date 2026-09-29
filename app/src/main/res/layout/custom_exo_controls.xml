@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#44000000">
+
+    <!-- Center Play/Pause & Skip Controls -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <!-- Rewind 10s -->
+        <ImageButton
+            android:id="@id/exo_rew"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:layout_marginEnd="24dp"
+            android:background="@drawable/bg_circular_button"
+            android:contentDescription="Mundur 10 Detik"
+            android:padding="12dp"
+            android:src="@drawable/ic_arrow_back" />
+
+        <!-- Play / Pause Button -->
+        <ImageButton
+            android:id="@id/exo_play_pause"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:background="@drawable/bg_button_primary"
+            android:contentDescription="Putar atau Jeda"
+            android:padding="18dp"
+            android:src="@drawable/ic_play" />
+
+        <!-- Fast Forward 10s -->
+        <ImageButton
+            android:id="@id/exo_ffwd"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:layout_marginStart="24dp"
+            android:background="@drawable/bg_circular_button"
+            android:contentDescription="Maju 10 Detik"
+            android:padding="12dp"
+            android:rotation="180"
+            android:src="@drawable/ic_arrow_back" />
+    </LinearLayout>
+
+    <!-- Bottom Progress & Timeline Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#B3000000"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp">
+
+        <TextView
+            android:id="@id/exo_position"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="00:00"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <androidx.media3.ui.DefaultTimeBar
+            android:id="@id/exo_progress"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="12dp"
+            android:layout_weight="1"
+            app:buffered_color="#66FFFFFF"
+            app:played_color="@color/cinema_primary"
+            app:scrubber_color="@color/cinema_primary"
+            app:unplayed_color="#33FFFFFF" />
+
+        <TextView
+            android:id="@id/exo_duration"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="00:00"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+    </LinearLayout>
+
+</FrameLayout>
