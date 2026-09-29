@@ -17,6 +17,10 @@ import com.cinemahub.app.data.model.Movie
 import com.cinemahub.app.databinding.ActivityMovieDetailBinding
 import com.cinemahub.app.ui.adapter.CastAdapter
 import com.cinemahub.app.ui.viewmodel.DetailViewModel
+import androidx.lifecycle.lifecycleScope
+import com.cinemahub.app.data.repository.StreamRepository
+import com.cinemahub.app.ui.player.PlayerActivity
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 class MovieDetailActivity : AppCompatActivity() {
@@ -30,6 +34,7 @@ class MovieDetailActivity : AppCompatActivity() {
 
     private var currentMovieId: String? = null
     private var currentTrailerKey: String? = null
+    private var currentMovie: Movie? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,11 +64,48 @@ class MovieDetailActivity : AppCompatActivity() {
         }
 
         binding.btnWatchMovie.setOnClickListener {
-            Toast.makeText(
-                this,
-                getString(R.string.watch_coming_soon),
-                Toast.LENGTH_SHORT
-            ).show()
+            val movie = currentMovie ?: return@setOnClickListener
+
+            binding.btnWatchMovie.isEnabled = false
+            binding.btnWatchMovie.text = "Menghubungkan Server..."
+            binding.pbDetailLoading.visibility = View.VISIBLE
+
+            lifecycleScope.launch {
+                try {
+                    val streamResponse = StreamRepository.getStreamServers(
+                        title = movie.title,
+                        year = movie.releaseYear,
+                        tmdbId = movie.id
+                    )
+
+                    binding.pbDetailLoading.visibility = View.GONE
+                    binding.btnWatchMovie.isEnabled = true
+                    binding.btnWatchMovie.text = getString(R.string.btn_watch)
+
+                    if (streamResponse.servers.isNotEmpty()) {
+                        val intent = Intent(this@MovieDetailActivity, PlayerActivity::class.java).apply {
+                            putExtra(PlayerActivity.EXTRA_MOVIE_TITLE, movie.title)
+                            putExtra(PlayerActivity.EXTRA_STREAM_RESPONSE, streamResponse)
+                        }
+                        startActivity(intent)
+                    } else {
+                        Toast.makeText(
+                            this@MovieDetailActivity,
+                            "Server video belum tersedia untuk film ini",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } catch (e: Exception) {
+                    binding.pbDetailLoading.visibility = View.GONE
+                    binding.btnWatchMovie.isEnabled = true
+                    binding.btnWatchMovie.text = getString(R.string.btn_watch)
+                    Toast.makeText(
+                        this@MovieDetailActivity,
+                        "Gagal menghubungkan ke server video",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         }
 
         binding.btnWatchTrailer.setOnClickListener {
@@ -99,6 +141,7 @@ class MovieDetailActivity : AppCompatActivity() {
     }
 
     private fun bindMovieDetails(movie: Movie) {
+        currentMovie = movie
         currentTrailerKey = movie.trailerKey
 
         // Backdrop & Poster

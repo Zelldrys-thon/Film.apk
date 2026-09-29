@@ -12,6 +12,7 @@
         android:label="@string/app_name"
         android:roundIcon="@drawable/ic_movie"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.FilmAPK">
 
         <!-- Main Activity -->
@@ -29,6 +30,14 @@
             android:name=".ui.detail.MovieDetailActivity"
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
+
+        <!-- Cinema Fullscreen Player Activity -->
+        <activity
+            android:name=".ui.player.PlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:hardwareAccelerated="true"
+            android:exported="false"
+            android:theme="@style/Theme.FilmAPK" />
 
         <!-- FileProvider for In-App Auto Update APK Installation -->
         <provider

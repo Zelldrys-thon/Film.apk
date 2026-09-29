@@ -31,6 +31,9 @@ android {
 
         val githubPat = localProperties.getProperty("GITHUB_PAT") ?: ""
         buildConfigField("String", "GITHUB_PAT", "\"$githubPat\"")
+
+        val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "http://10.0.2.2:3000/"
+        buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
     }
 
     buildTypes {
