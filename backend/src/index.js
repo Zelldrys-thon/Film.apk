@@ -1,13 +1,18 @@
 const express = require('express');
 const cors = require('cors');
+const axios = require('axios');
 const { scrapeLK21 } = require('./scrapers/lk21Scraper');
 const { resolveEmbedStreams } = require('./scrapers/embedResolver');
+const analyticsRoutes = require('./analytics/routes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
+
+// Pasang rute Analytics & Dashboard Developer
+app.use(analyticsRoutes);
 
 // Endpoint Health Check
 app.get('/health', (req, res) => {
@@ -74,10 +79,77 @@ app.get('/api/stream', async (req, res) => {
   }
 });
 
+// Endpoint Tambahan: Resolusi & Proxy Subtitle Film
+app.get('/api/subtitles', async (req, res) => {
+  const { tmdb_id, imdb_id, title } = req.query;
+
+  if (!tmdb_id && !imdb_id) {
+    return res.status(400).json({
+      success: false,
+      message: 'Parameter "tmdb_id" atau "imdb_id" wajib disertakan.'
+    });
+  }
+
+  let resolvedImdbId = imdb_id;
+
+  // Jika hanya ada tmdb_id, ambil imdb_id dari TMDB API
+  if (!resolvedImdbId && tmdb_id) {
+    try {
+      const tmdbRes = await axios.get(`https://api.themoviedb.org/3/movie/${tmdb_id}?api_key=e9e9d8da18ae29fc430845952232787c`, { timeout: 5000 });
+      resolvedImdbId = tmdbRes.data && tmdbRes.data.imdb_id;
+    } catch (_) {}
+  }
+
+  if (!resolvedImdbId) {
+    return res.json({
+      success: false,
+      subtitles: [],
+      message: 'IMDb ID tidak ditemukan untuk film ini.'
+    });
+  }
+
+  try {
+    const subRes = await axios.get(`https://opensubtitles-v3.strem.io/subtitles/movie/${resolvedImdbId}.json`, {
+      headers: { 'User-Agent': 'Film-Backend-Proxy' },
+      timeout: 8000
+    });
+
+    const rawSubs = (subRes.data && subRes.data.subtitles) || [];
+    const validSubs = rawSubs
+      .filter(s => (s.season == null || s.season === 0) && (s.episode == null || s.episode === 0) && s.url)
+      .map(s => {
+        const langCode = s.lang === 'ind' ? 'id' : s.lang === 'eng' ? 'en' : (s.lang || 'id');
+        const displayLang = langCode === 'id' ? 'Bahasa Indonesia' : langCode === 'en' ? 'English' : langCode;
+        return {
+          id: String(s.id),
+          language: langCode,
+          displayLanguage: displayLang,
+          url: s.url,
+          format: s.subtitleFileName && s.subtitleFileName.endsWith('.vtt') ? 'vtt' : 'srt',
+          fileName: s.subtitleFileName
+        };
+      });
+
+    return res.json({
+      success: validSubs.length > 0,
+      subtitles: validSubs,
+      message: validSubs.length > 0 ? null : 'Subtitle tidak tersedia untuk film ini'
+    });
+  } catch (err) {
+    return res.json({
+      success: false,
+      subtitles: [],
+      message: `Gagal memuat subtitle: ${err.message}`
+    });
+  }
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`====================================================`);
   console.log(`🚀 Film APK Backend Scraper berjalan di http://0.0.0.0:${PORT}`);
   console.log(`- Health check: http://localhost:${PORT}/health`);
   console.log(`- Stream API: http://localhost:${PORT}/api/stream?title=Dune&year=2024&tmdb_id=693134`);
+  console.log(`- Subtitle API: http://localhost:${PORT}/api/subtitles?tmdb_id=693134`);
+  console.log(`- Developer Dashboard: http://localhost:${PORT}/developer`);
   console.log(`====================================================`);
 });
