@@ -13,16 +13,19 @@ android {
         applicationId = "com.cinemahub.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
         val localProperties = Properties()
         val localPropertiesFile = rootProject.file("local.properties")
         if (localPropertiesFile.exists()) {
             localProperties.load(localPropertiesFile.inputStream())
         }
+
+        val appVersionName = localProperties.getProperty("VERSION_NAME") ?: "1.0.6"
+        val appVersionCode = localProperties.getProperty("VERSION_CODE")?.toIntOrNull() ?: 6
+        versionCode = appVersionCode
+        versionName = appVersionName
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
         val tmdbApiKey = localProperties.getProperty("TMDB_API_KEY") ?: "e9e9d8da18ae29fc430845952232787c"
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
 
@@ -32,7 +35,7 @@ android {
         val githubPat = localProperties.getProperty("GITHUB_PAT") ?: ""
         buildConfigField("String", "GITHUB_PAT", "\"$githubPat\"")
 
-        val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "http://10.0.2.2:3000/"
+        val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "http://192.168.18.149:3000/"
         buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
     }
 
@@ -96,4 +99,7 @@ dependencies {
 
     // Google Sign-In & Play Services Auth
     implementation("com.google.android.gms:play-services-auth:21.2.0")
+
+    // Testing
+    testImplementation(libs.junit)
 }

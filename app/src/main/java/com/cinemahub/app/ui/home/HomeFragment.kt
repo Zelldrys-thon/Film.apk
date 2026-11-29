@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import com.cinemahub.app.R
+import com.cinemahub.app.core.ui.CinemaAnimations
 import com.cinemahub.app.core.updater.GitHubConfigDialog
 import com.cinemahub.app.data.model.Movie
 import com.cinemahub.app.databinding.FragmentHomeBinding
@@ -35,6 +36,7 @@ class HomeFragment : Fragment() {
     private lateinit var trendingAdapter: MovieCardAdapter
     private lateinit var latestAdapter: MovieCardAdapter
     private lateinit var actionAdapter: MovieCardAdapter
+    private lateinit var continueWatchingAdapter: com.cinemahub.app.ui.adapter.ContinueWatchingAdapter
 
     private var currentFeaturedMovie: Movie? = null
     private var allMoviesPool: MutableList<Movie> = mutableListOf()
@@ -121,24 +123,43 @@ class HomeFragment : Fragment() {
     }
 
     private fun setupRecyclerViews() {
+        continueWatchingAdapter = com.cinemahub.app.ui.adapter.ContinueWatchingAdapter(emptyList()) { progress ->
+            openDetailWithProgress(progress)
+        }
+        binding.rvContinueWatching.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        binding.rvContinueWatching.setHasFixedSize(true)
+        binding.rvContinueWatching.adapter = continueWatchingAdapter
+
         popularAdapter = MovieCardAdapter(emptyList()) { openDetail(it) }
         binding.rvPopularMovies.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        binding.rvPopularMovies.setHasFixedSize(true)
         binding.rvPopularMovies.adapter = popularAdapter
 
         trendingAdapter = MovieCardAdapter(emptyList()) { openDetail(it) }
         binding.rvTrendingMovies.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        binding.rvTrendingMovies.setHasFixedSize(true)
         binding.rvTrendingMovies.adapter = trendingAdapter
 
         latestAdapter = MovieCardAdapter(emptyList()) { openDetail(it) }
         binding.rvLatestMovies.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        binding.rvLatestMovies.setHasFixedSize(true)
         binding.rvLatestMovies.adapter = latestAdapter
 
         actionAdapter = MovieCardAdapter(emptyList()) { openDetail(it) }
         binding.rvActionMovies.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        binding.rvActionMovies.setHasFixedSize(true)
         binding.rvActionMovies.adapter = actionAdapter
     }
 
     private fun setupListeners() {
+        CinemaAnimations.attachPressEffect(binding.cardFeatured, 0.98f)
+        CinemaAnimations.attachPressEffect(binding.btnFeaturedWatch, 0.95f)
+        CinemaAnimations.attachPressEffect(binding.btnFeaturedDetail, 0.95f)
+        CinemaAnimations.attachPressEffect(binding.btnRandomMovie, 0.93f)
+        CinemaAnimations.attachPressEffect(binding.btnQuickSearch, 0.92f)
+        CinemaAnimations.attachPressEffect(binding.btnSettings, 0.92f)
+        CinemaAnimations.attachPressEffect(binding.btnGithubUpdate, 0.92f)
+
         binding.btnRetryHome.setOnClickListener {
             viewModel.loadHomeData()
         }
@@ -174,6 +195,16 @@ class HomeFragment : Fragment() {
     private fun observeViewModel() {
         viewModel.isLoading.observe(viewLifecycleOwner) { isLoading ->
             binding.pbHomeLoading.visibility = if (isLoading) View.VISIBLE else View.GONE
+            val showSkeleton = isLoading && rawPopular.isEmpty()
+            if (showSkeleton) {
+                binding.layoutHomeSkeleton.visibility = View.VISIBLE
+                binding.cardFeatured.visibility = View.GONE
+                CinemaAnimations.startSkeletonPulse(binding.layoutHomeSkeleton)
+            } else {
+                CinemaAnimations.stopSkeletonPulse(binding.layoutHomeSkeleton)
+                binding.layoutHomeSkeleton.visibility = View.GONE
+                binding.cardFeatured.visibility = View.VISIBLE
+            }
         }
 
         viewModel.errorMessage.observe(viewLifecycleOwner) { error ->
@@ -238,6 +269,21 @@ class HomeFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshContinueWatching()
+    }
+
+    private fun refreshContinueWatching() {
+        val list = com.cinemahub.app.core.progress.WatchProgressManager.getAllProgress(requireContext())
+        if (list.isNotEmpty()) {
+            binding.layoutContinueWatching.visibility = View.VISIBLE
+            continueWatchingAdapter.updateData(list)
+        } else {
+            binding.layoutContinueWatching.visibility = View.GONE
+        }
+    }
+
     private fun openDetail(movie: Movie) {
         val intent = Intent(requireContext(), MovieDetailActivity::class.java).apply {
             putExtra(MovieDetailActivity.EXTRA_MOVIE_ID, movie.id)
@@ -245,8 +291,17 @@ class HomeFragment : Fragment() {
         startActivity(intent)
     }
 
+    private fun openDetailWithProgress(progress: com.cinemahub.app.core.progress.WatchProgress) {
+        val intent = Intent(requireContext(), MovieDetailActivity::class.java).apply {
+            putExtra(MovieDetailActivity.EXTRA_MOVIE_ID, progress.movieId)
+            putExtra(MovieDetailActivity.EXTRA_START_POSITION_MS, progress.positionMs)
+        }
+        startActivity(intent)
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
+        CinemaAnimations.stopSkeletonPulse(binding.layoutHomeSkeleton)
         _binding = null
     }
 }

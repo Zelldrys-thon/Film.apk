@@ -151,7 +151,8 @@ object MovieMapper {
             ageRating = "13+",
             cast = cast,
             trailerKey = trailerKey,
-            tagline = dto.tagline
+            tagline = dto.tagline,
+            imdbId = dto.imdbId
         )
     }
 }

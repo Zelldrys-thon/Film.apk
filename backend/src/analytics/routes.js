@@ -77,7 +77,94 @@ router.get('/api/developer/crashes', requireDeveloperAuth, (req, res) => {
 });
 
 // ==========================================
-// 4. WEB PAGES DEVELOPER DASHBOARD
+// 4. CLIENT PREMIUM APIS (Publik untuk App)
+// ==========================================
+
+// Info Pembayaran BCA & Paket Seumur Hidup
+router.get('/api/premium/info', (req, res) => {
+  res.json({
+    bank: 'BCA',
+    account_number: '0462086910',
+    account_name: 'Sri Busono Wati',
+    price: 10000,
+    price_formatted: 'Rp 10.000',
+    admin_wa: '088216166515',
+    admin_wa_link: 'https://wa.me/6288216166515',
+    package_name: 'CinemaHub VIP Seumur Hidup',
+    package_type: 'LIFETIME'
+  });
+});
+
+// Cek status keaktifan Premium perangkat
+router.post('/api/premium/verify', (req, res) => {
+  const { device_id } = req.body || {};
+  if (!device_id) {
+    return res.status(400).json({ is_premium: false, message: 'device_id wajib disertakan.' });
+  }
+  const result = analyticsService.checkDevicePremium(device_id);
+  res.json(result);
+});
+
+// Redeem / Klaim kode voucher lisensi
+router.post('/api/premium/redeem', (req, res) => {
+  const { code, device_id } = req.body || {};
+  if (!code || !device_id) {
+    return res.status(400).json({ success: false, message: 'Kode voucher dan Device ID wajib diisi.' });
+  }
+  const result = analyticsService.redeemLicense(code, device_id);
+  if (!result.success) {
+    return res.status(400).json(result);
+  }
+  res.json(result);
+});
+
+// ==========================================
+// 5. DEVELOPER PREMIUM MANAGEMENT (Terproteksi)
+// ==========================================
+
+router.get('/api/developer/premium/licenses', requireDeveloperAuth, (req, res) => {
+  const list = analyticsService.listLicenses();
+  res.json(list);
+});
+
+router.post('/api/developer/premium/licenses/generate', requireDeveloperAuth, (req, res) => {
+  const { custom_code, notes } = req.body || {};
+  try {
+    const result = analyticsService.createLicense(custom_code, notes);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/api/developer/premium/licenses/revoke', requireDeveloperAuth, (req, res) => {
+  const { code } = req.body || {};
+  if (!code) return res.status(400).json({ success: false, message: 'Kode lisensi diperlukan.' });
+  const result = analyticsService.revokeLicense(code);
+  res.json(result);
+});
+
+router.get('/api/developer/premium/devices', requireDeveloperAuth, (req, res) => {
+  const list = analyticsService.listPremiumDevices();
+  res.json(list);
+});
+
+router.post('/api/developer/premium/devices/activate', requireDeveloperAuth, (req, res) => {
+  const { device_id, notes } = req.body || {};
+  if (!device_id) return res.status(400).json({ success: false, message: 'Device ID diperlukan.' });
+  const result = analyticsService.activateDeviceManually(device_id, notes);
+  res.json(result);
+});
+
+router.post('/api/developer/premium/devices/revoke', requireDeveloperAuth, (req, res) => {
+  const { device_id } = req.body || {};
+  if (!device_id) return res.status(400).json({ success: false, message: 'Device ID diperlukan.' });
+  const result = analyticsService.revokeDevice(device_id);
+  res.json(result);
+});
+
+// ==========================================
+// 6. WEB PAGES DEVELOPER DASHBOARD
 // ==========================================
 router.get('/developer/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'public/login.html'));

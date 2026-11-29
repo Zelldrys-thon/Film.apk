@@ -16,12 +16,12 @@
         app:auto_show="true"
         app:controller_layout_id="@layout/custom_exo_controls"
         app:resize_mode="fit"
-        app:show_buffering="always"
+        app:show_buffering="never"
         app:show_timeout="4000"
         app:surface_type="surface_view"
         app:use_controller="true" />
 
-    <!-- 2. WebView Fallback (Hanya jika pengguna memilih server embed web luar) -->
+    <!-- 2. WebView Fallback (Server Embed) -->
     <WebView
         android:id="@+id/wvPlayer"
         android:layout_width="match_parent"
@@ -29,28 +29,81 @@
         android:background="@android:color/black"
         android:visibility="gone" />
 
-    <!-- Loading Indicator -->
-    <ProgressBar
-        android:id="@+id/pbPlayerLoading"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_gravity="center"
-        android:indeterminate="true"
-        android:indeterminateTint="@color/cinema_primary"
-        android:visibility="gone" />
+    <!-- 3. Cinematic Glassmorphic Video Loading Overlay (Menghilangkan layar hitam kosong saat loading) -->
+    <FrameLayout
+        android:id="@+id/layoutPlayerLoading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        tools:visibility="visible">
 
-    <!-- Player Error Overlay -->
+        <ImageView
+            android:id="@+id/ivPlayerLoadingBackdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0.32"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#B3060A12" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_glass_panel"
+            android:gravity="center"
+            android:minWidth="260dp"
+            android:orientation="vertical"
+            android:paddingHorizontal="28dp"
+            android:paddingVertical="22dp">
+
+            <ProgressBar
+                android:id="@+id/pbPlayerLoading"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/cinema_primary" />
+
+            <TextView
+                android:id="@+id/tvPlayerLoadingStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="Menyiapkan stream video..."
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvPlayerLoadingHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:text="Jika buffering lama, ketuk Pilih Server di pojok kanan atas"
+                android:textColor="@color/text_secondary"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- 4. Glassmorphic Player Error Overlay -->
     <LinearLayout
         android:id="@+id/layoutPlayerError"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:background="@drawable/bg_card_badge"
+        android:background="@drawable/bg_glass_panel"
         android:gravity="center"
+        android:maxWidth="360dp"
         android:orientation="vertical"
-        android:padding="20dp"
+        android:padding="24dp"
         android:visibility="gone"
-        tools:visibility="visible">
+        tools:visibility="gone">
 
         <TextView
             android:layout_width="wrap_content"
@@ -58,7 +111,7 @@
             android:fontFamily="sans-serif-bold"
             android:text="Server Mengalami Gangguan"
             android:textColor="@color/text_primary"
-            android:textSize="15sp" />
+            android:textSize="15.5sp" />
 
         <TextView
             android:id="@+id/tvPlayerErrorDesc"
@@ -68,31 +121,33 @@
             android:gravity="center"
             android:text="Stream terputus atau tidak merespons. Silakan beralih ke server lain."
             android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:textSize="12.5sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRetrySwitchServer"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="16dp"
             android:backgroundTint="@color/cinema_primary"
+            android:fontFamily="sans-serif-bold"
             android:text="Pilih Server Cadangan"
-            android:textColor="@color/text_primary"
+            android:textColor="@color/text_on_primary"
             android:textSize="12sp"
-            app:cornerRadius="8dp" />
+            app:cornerRadius="10dp" />
     </LinearLayout>
 
-    <!-- Top Overlay Toolbar (Back, Title, Server) -->
+    <!-- 5. Top Cinematic Overlay Toolbar (Back, Title, Server, Quality, Subtitle) -->
     <LinearLayout
         android:id="@+id/layoutPlayerToolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:background="#99000000"
+        android:background="@drawable/bg_player_top_scrim"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="12dp">
+        android:paddingHorizontal="18dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="18dp">
 
         <ImageButton
             android:id="@+id/btnPlayerBack"
@@ -118,7 +173,7 @@
                 android:fontFamily="sans-serif-bold"
                 android:maxLines="1"
                 android:textColor="@color/text_primary"
-                android:textSize="15sp"
+                android:textSize="15.5sp"
                 tools:text="Dune: Part Two" />
 
             <TextView
@@ -126,7 +181,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:fontFamily="sans-serif"
+                android:fontFamily="sans-serif-medium"
                 android:textColor="@color/cinema_accent"
                 android:textSize="11.5sp"
                 tools:text="Memutar: Server 1 (HLS Ultra Fast CDN)" />
@@ -137,13 +192,52 @@
             android:id="@+id/btnSwitchServer"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
+            android:backgroundTint="#990B1321"
             android:fontFamily="sans-serif-medium"
-            android:text="Pilih Server ▾"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="Server ▾"
             android:textColor="@color/text_primary"
             android:textSize="11sp"
-            app:cornerRadius="8dp"
-            app:strokeColor="@color/stroke_card"
+            app:cornerRadius="18dp"
+            app:strokeColor="#337DD3FC"
+            app:strokeWidth="1dp" />
+
+        <!-- Quality / Resolution Switcher Button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSelectQuality"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginStart="8dp"
+            android:backgroundTint="#990B1321"
+            android:fontFamily="sans-serif-medium"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="Kualitas ▾"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp"
+            app:cornerRadius="18dp"
+            app:strokeColor="#337DD3FC"
+            app:strokeWidth="1dp" />
+
+        <!-- Subtitle Switcher Button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSelectSubtitle"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginStart="8dp"
+            android:backgroundTint="#990B1321"
+            android:fontFamily="sans-serif-medium"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="Subtitle ▾"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp"
+            app:cornerRadius="18dp"
+            app:strokeColor="#337DD3FC"
             app:strokeWidth="1dp" />
 
     </LinearLayout>

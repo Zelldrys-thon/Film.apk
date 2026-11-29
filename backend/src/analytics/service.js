@@ -424,6 +424,158 @@ class AnalyticsService {
       LIMIT ?
     `).all(limit);
   }
+
+  // ==========================================
+  // SISTEM LISENSI & VOUCHER PREMIUM SEUMUR HIDUP
+  // ==========================================
+
+  createLicense(customCode, notes) {
+    let code = (customCode || '').trim().toUpperCase();
+    if (!code) {
+      const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const randPart = (len) => {
+        let str = '';
+        for (let i = 0; i < len; i++) {
+          str += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return str;
+      };
+      code = `PREM-${randPart(4)}-${randPart(4)}`;
+    }
+
+    db.prepare(`
+      INSERT INTO premium_licenses (code, status, notes)
+      VALUES (?, 'ACTIVE', ?)
+    `).run(code, notes || 'Lisensi Seumur Hidup');
+
+    return { success: true, code, notes: notes || 'Lisensi Seumur Hidup' };
+  }
+
+  listLicenses() {
+    return db.prepare(`
+      SELECT code, status, created_at, redeemed_by_device, redeemed_at, notes
+      FROM premium_licenses
+      ORDER BY created_at DESC
+    `).all();
+  }
+
+  revokeLicense(code) {
+    db.prepare(`
+      UPDATE premium_licenses SET status = 'REVOKED' WHERE code = ?
+    `).run(code);
+    return { success: true };
+  }
+
+  redeemLicense(code, deviceId) {
+    const cleanCode = (code || '').trim().toUpperCase();
+    const cleanDeviceId = (deviceId || '').trim();
+
+    if (!cleanCode || !cleanDeviceId) {
+      return { success: false, message: 'Kode lisensi dan Device ID wajib diisi.' };
+    }
+
+    const license = db.prepare(`
+      SELECT * FROM premium_licenses WHERE code = ?
+    `).get(cleanCode);
+
+    if (!license) {
+      return { success: false, message: 'Kode voucher tidak valid atau tidak ditemukan.' };
+    }
+
+    if (license.status === 'REDEEMED') {
+      if (license.redeemed_by_device === cleanDeviceId) {
+        return {
+          success: true,
+          message: 'Perangkat ini telah mengaktifkan kode lisensi ini sebelumnya.',
+          is_premium: true,
+          status: 'ACTIVE'
+        };
+      }
+      return { success: false, message: 'Kode voucher ini sudah digunakan oleh perangkat lain.' };
+    }
+
+    if (license.status !== 'ACTIVE') {
+      return { success: false, message: `Kode voucher tidak dapat digunakan (Status: ${license.status}).` };
+    }
+
+    // Tandai lisensi sebagai REDEEMED
+    db.prepare(`
+      UPDATE premium_licenses
+      SET status = 'REDEEMED', redeemed_by_device = ?, redeemed_at = CURRENT_TIMESTAMP
+      WHERE code = ?
+    `).run(cleanDeviceId, cleanCode);
+
+    // Aktifkan perangkat di premium_devices
+    db.prepare(`
+      INSERT INTO premium_devices (device_id, is_premium, license_code, expires_at, status)
+      VALUES (?, 1, ?, 0, 'ACTIVE')
+      ON CONFLICT(device_id) DO UPDATE SET
+        is_premium = 1,
+        license_code = excluded.license_code,
+        status = 'ACTIVE',
+        activated_at = CURRENT_TIMESTAMP
+    `).run(cleanDeviceId, cleanCode);
+
+    return {
+      success: true,
+      message: 'Selamat! Kode lisensi berhasil diaktivasi. Akun Anda kini Premium Seumur Hidup.',
+      is_premium: true,
+      license_code: cleanCode
+    };
+  }
+
+  checkDevicePremium(deviceId) {
+    const cleanDeviceId = (deviceId || '').trim();
+    if (!cleanDeviceId) return { is_premium: false };
+
+    const device = db.prepare(`
+      SELECT * FROM premium_devices WHERE device_id = ? AND status = 'ACTIVE'
+    `).get(cleanDeviceId);
+
+    if (device && device.is_premium === 1) {
+      return {
+        is_premium: true,
+        license_code: device.license_code,
+        activated_at: device.activated_at,
+        expires_at: device.expires_at, // 0 = seumur hidup
+        status: device.status
+      };
+    }
+
+    return { is_premium: false };
+  }
+
+  activateDeviceManually(deviceId, notes) {
+    const cleanDeviceId = (deviceId || '').trim();
+    if (!cleanDeviceId) return { success: false, message: 'Device ID tidak valid.' };
+
+    db.prepare(`
+      INSERT INTO premium_devices (device_id, is_premium, license_code, expires_at, status)
+      VALUES (?, 1, 'MANUAL-ADMIN', 0, 'ACTIVE')
+      ON CONFLICT(device_id) DO UPDATE SET
+        is_premium = 1,
+        status = 'ACTIVE',
+        activated_at = CURRENT_TIMESTAMP
+    `).run(cleanDeviceId);
+
+    return { success: true, message: `Device ${cleanDeviceId} berhasil diaktifkan sebagai Premium Seumur Hidup.` };
+  }
+
+  revokeDevice(deviceId) {
+    const cleanDeviceId = (deviceId || '').trim();
+    db.prepare(`
+      UPDATE premium_devices SET status = 'REVOKED', is_premium = 0 WHERE device_id = ?
+    `).run(cleanDeviceId);
+    return { success: true };
+  }
+
+  listPremiumDevices() {
+    return db.prepare(`
+      SELECT device_id, is_premium, license_code, activated_at, expires_at, status
+      FROM premium_devices
+      ORDER BY activated_at DESC
+    `).all();
+  }
 }
 
 function formatSecondsAgo(sec) {

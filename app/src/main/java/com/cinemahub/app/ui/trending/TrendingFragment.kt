@@ -7,7 +7,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
+import com.cinemahub.app.R
+import com.cinemahub.app.core.ui.CinemaAnimations
 import com.cinemahub.app.data.model.Movie
 import com.cinemahub.app.databinding.FragmentTrendingBinding
 import com.cinemahub.app.ui.adapter.MovieSearchAdapter
@@ -56,8 +58,11 @@ class TrendingFragment : Fragment() {
         trendingAdapter = MovieSearchAdapter(emptyList()) { movie ->
             openDetail(movie)
         }
-        binding.rvTrendingList.layoutManager = LinearLayoutManager(requireContext())
+        val spanCount = resources.getInteger(R.integer.trending_span_count)
+        binding.rvTrendingList.layoutManager = GridLayoutManager(requireContext(), spanCount)
+        binding.rvTrendingList.setHasFixedSize(true)
         binding.rvTrendingList.adapter = trendingAdapter
+        CinemaAnimations.animatePageReveal(binding.rvTrendingList, 240L)
     }
 
     private fun setupListeners() {

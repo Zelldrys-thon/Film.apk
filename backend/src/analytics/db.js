@@ -70,6 +70,26 @@ db.exec(`
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- TABEL LISENSI & VOUCHER PREMIUM SEUMUR HIDUP
+  CREATE TABLE IF NOT EXISTS premium_licenses (
+    code TEXT PRIMARY KEY,
+    status TEXT DEFAULT 'ACTIVE',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    redeemed_by_device TEXT,
+    redeemed_at DATETIME,
+    notes TEXT
+  );
+
+  -- TABEL PERANGKAT TERVERIFIKASI PREMIUM
+  CREATE TABLE IF NOT EXISTS premium_devices (
+    device_id TEXT PRIMARY KEY,
+    is_premium INTEGER DEFAULT 1,
+    license_code TEXT,
+    activated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    expires_at INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'ACTIVE'
+  );
+
   CREATE INDEX IF NOT EXISTS idx_events_date ON analytics_events(date_str, event_type);
   CREATE INDEX IF NOT EXISTS idx_events_anon ON analytics_events(anonymous_id, date_str);
   CREATE INDEX IF NOT EXISTS idx_events_time ON analytics_events(timestamp);
@@ -77,6 +97,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_users_last ON analytics_users(last_seen_date);
   CREATE INDEX IF NOT EXISTS idx_sessions_date ON analytics_sessions(date_str);
   CREATE INDEX IF NOT EXISTS idx_crashes_date ON analytics_crashes(date_str);
+  CREATE INDEX IF NOT EXISTS idx_premium_licenses_status ON premium_licenses(status);
+  CREATE INDEX IF NOT EXISTS idx_premium_devices_status ON premium_devices(status);
 `);
 
 // Migrasi kolom jika tabel sudah ada sebelumnya

@@ -17,4 +17,6 @@ app/build/
 build/
 node_modules/
 backend/node_modules/
+backend/data/*.db*
+.kotlin/
 

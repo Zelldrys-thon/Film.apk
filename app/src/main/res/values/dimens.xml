@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default Mobile Responsive Dimensions -->
+    <dimen name="screen_padding_horizontal">16dp</dimen>
+    <dimen name="hero_banner_height">320dp</dimen>
+    <dimen name="detail_backdrop_height">270dp</dimen>
+    <dimen name="movie_card_width">142dp</dimen>
+    <dimen name="movie_card_poster_height">204dp</dimen>
+    <integer name="trending_span_count">1</integer>
+</resources>

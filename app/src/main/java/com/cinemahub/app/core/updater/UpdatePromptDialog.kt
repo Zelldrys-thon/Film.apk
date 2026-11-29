@@ -52,6 +52,7 @@ object UpdatePromptDialog {
         var downloadJob: Job? = null
 
         binding.btnUpdateLater.setOnClickListener {
+            com.cinemahub.app.core.session.UpdatePreferences(activity).setPostponedVersion(updateInfo.newVersion)
             dialog.dismiss()
         }
 

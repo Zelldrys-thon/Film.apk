@@ -13,6 +13,9 @@ class DetailViewModel : ViewModel() {
     private val _movieDetail = MutableLiveData<Movie?>()
     val movieDetail: LiveData<Movie?> = _movieDetail
 
+    private val _similarMovies = MutableLiveData<List<Movie>>()
+    val similarMovies: LiveData<List<Movie>> = _similarMovies
+
     private val _isLoading = MutableLiveData<Boolean>()
     val isLoading: LiveData<Boolean> = _isLoading
 
@@ -26,8 +29,13 @@ class DetailViewModel : ViewModel() {
 
             val result = MovieRepository.getMovieDetails(id)
             if (result.isSuccess) {
-                _movieDetail.value = result.getOrNull()
+                val movie = result.getOrNull()
+                _movieDetail.value = movie
                 _isLoading.value = false
+
+                // Muat film serupa berbasis TMDB & metadata relevan
+                val similarResult = MovieRepository.getSimilarMovies(id, movie)
+                _similarMovies.value = similarResult.getOrDefault(emptyList())
             } else {
                 _isLoading.value = false
                 _errorMessage.value = result.exceptionOrNull()?.localizedMessage ?: "Gagal memuat detail film"

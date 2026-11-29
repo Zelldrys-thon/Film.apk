@@ -36,7 +36,8 @@ object MovieRepository {
             isFeatured = true,
             isPopular = true,
             isLatest = true,
-            trailerKey = "Way9Dexny3w"
+            trailerKey = "Way9Dexny3w",
+            imdbId = "tt15239678"
         ),
         Movie(
             id = "872585",
@@ -61,7 +62,8 @@ object MovieRepository {
             isFeatured = false,
             isPopular = true,
             isLatest = false,
-            trailerKey = "uYPbbksJxIg"
+            trailerKey = "uYPbbksJxIg",
+            imdbId = "tt15398776"
         ),
         Movie(
             id = "569094",
@@ -85,7 +87,8 @@ object MovieRepository {
             isFeatured = false,
             isPopular = true,
             isLatest = false,
-            trailerKey = "cqGjhVJWtEg"
+            trailerKey = "cqGjhVJWtEg",
+            imdbId = "tt9362722"
         ),
         Movie(
             id = "157336",
@@ -109,7 +112,8 @@ object MovieRepository {
             isFeatured = false,
             isPopular = true,
             isLatest = false,
-            trailerKey = "zSWdZVtXT7E"
+            trailerKey = "zSWdZVtXT7E",
+            imdbId = "tt0816692"
         ),
         Movie(
             id = "533535",
@@ -261,6 +265,36 @@ object MovieRepository {
         } else {
             Result.failure(Exception("Film tidak ditemukan"))
         }
+    }
+
+    suspend fun getSimilarMovies(movieId: String, currentMovie: Movie? = null): Result<List<Movie>> = withContext(Dispatchers.IO) {
+        val intId = movieId.toIntOrNull()
+        if (intId != null) {
+            try {
+                val response = ApiClient.tmdbService.getSimilarMovies(
+                    movieId = intId,
+                    apiKey = ApiClient.tmdbApiKey
+                )
+                val list = response.results.map { MovieMapper.fromDto(it) }
+                list.forEach { memoryCache[it.id] = it }
+                if (list.isNotEmpty()) {
+                    return@withContext Result.success(list)
+                }
+            } catch (_: Exception) {}
+        }
+
+        // Algoritma rekomendasi cerdas berbasis kemiripan genre, dekade, dan metadata
+        val targetGenres = currentMovie?.genres.orEmpty()
+        val allAvailable = getAllMovies().filter { it.id != movieId }
+        val sortedBySimilarity = allAvailable.sortedByDescending { other ->
+            var score = 0
+            score += other.genres.count { g -> targetGenres.any { tg -> tg.equals(g, ignoreCase = true) } } * 10
+            if (currentMovie != null && Math.abs(other.releaseYear - currentMovie.releaseYear) <= 4) {
+                score += 3
+            }
+            score
+        }
+        Result.success(sortedBySimilarity.take(8))
     }
 
     // Synchronous fallback helper for backward compatibility

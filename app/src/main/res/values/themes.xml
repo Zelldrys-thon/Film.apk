@@ -1,6 +1,6 @@
 <resources>
     <style name="Theme.FilmAPK" parent="Theme.Material3.Dark.NoActionBar">
-        <!-- Primary brand color -->
+        <!-- Primary brand color: Cool Blue with Dark Navy Background -->
         <item name="colorPrimary">@color/cinema_primary</item>
         <item name="colorOnPrimary">@color/text_on_primary</item>
         <item name="colorSecondary">@color/cinema_accent</item>

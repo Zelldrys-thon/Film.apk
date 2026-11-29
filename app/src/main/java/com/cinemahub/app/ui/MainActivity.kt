@@ -32,7 +32,9 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setupNavigation(savedInstanceState)
-        checkSilentUpdate()
+        if (savedInstanceState == null) {
+            checkSilentUpdate()
+        }
     }
 
     private fun setupNavigation(savedInstanceState: Bundle?) {
@@ -68,10 +70,12 @@ class MainActivity : AppCompatActivity() {
     private fun switchFragment(targetFragment: Fragment) {
         if (activeFragment != targetFragment) {
             supportFragmentManager.beginTransaction()
+                .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out)
                 .hide(activeFragment)
                 .show(targetFragment)
                 .commit()
             activeFragment = targetFragment
+            com.cinemahub.app.core.analytics.AnalyticsManager.trackScreen(targetFragment.javaClass.simpleName)
         }
     }
 
@@ -84,6 +88,11 @@ class MainActivity : AppCompatActivity() {
             updatePreferences.setLastUpdateCheckTimestamp(System.currentTimeMillis())
 
             if (result is UpdateCheckResult.UpdateAvailable) {
+                val postponedVersion = updatePreferences.getPostponedVersion()
+                if (postponedVersion == result.info.newVersion) {
+                    return@launch // Jangan paksa pengguna yang sudah memilih Nanti Saja pada versi ini
+                }
+
                 if (!isFinishing && !isDestroyed) {
                     UpdatePromptDialog.show(
                         activity = this@MainActivity,

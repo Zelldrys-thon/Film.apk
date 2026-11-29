@@ -14,11 +14,11 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- Subtle divider above bottom bar -->
+    <!-- Subtle glassmorphic top highlight above bottom bar -->
     <View
         android:layout_width="0dp"
         android:layout_height="1dp"
-        android:background="@color/divider_color"
+        android:background="#267DD3FC"
         app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
@@ -26,9 +26,9 @@
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNavigation"
         android:layout_width="0dp"
-        android:layout_height="64dp"
-        android:background="@color/bg_surface"
-        app:elevation="8dp"
+        android:layout_height="66dp"
+        android:background="#F20A1220"
+        app:elevation="12dp"
         app:itemIconSize="22dp"
         app:itemIconTint="@color/nav_item_color"
         app:itemRippleColor="#26FFFFFF"

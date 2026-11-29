@@ -42,23 +42,37 @@ class WishlistManager(context: Context) {
         return getWishlist().any { it.id == movieId }
     }
 
+    enum class ToggleResult {
+        ADDED,
+        REMOVED,
+        LIMIT_REACHED
+    }
+
     @Synchronized
-    fun toggleWishlist(movie: Movie): Boolean {
+    fun toggleWishlistWithStatus(movie: Movie): ToggleResult {
         val currentList = getWishlist().toMutableList()
         val index = currentList.indexOfFirst { it.id == movie.id }
-        val added: Boolean
 
         if (index >= 0) {
             currentList.removeAt(index)
-            added = false
+            val json = gson.toJson(currentList)
+            prefs.edit().putString(KEY_WISHLIST, json).apply()
+            return ToggleResult.REMOVED
         } else {
+            val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium()
+            if (!isPrem && currentList.size >= com.cinemahub.app.core.premium.PremiumManager.FREE_WATCHLIST_LIMIT) {
+                return ToggleResult.LIMIT_REACHED
+            }
             currentList.add(0, movie)
-            added = true
+            val json = gson.toJson(currentList)
+            prefs.edit().putString(KEY_WISHLIST, json).apply()
+            return ToggleResult.ADDED
         }
+    }
 
-        val json = gson.toJson(currentList)
-        prefs.edit().putString(KEY_WISHLIST, json).apply()
-        return added
+    @Synchronized
+    fun toggleWishlist(movie: Movie): Boolean {
+        return toggleWishlistWithStatus(movie) == ToggleResult.ADDED
     }
 
     @Synchronized

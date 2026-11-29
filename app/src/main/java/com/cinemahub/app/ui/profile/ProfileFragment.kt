@@ -55,6 +55,7 @@ class ProfileFragment : Fragment() {
                             isGoogleAccount = true
                         )
                         userManager.saveUser(profile)
+                        com.cinemahub.app.core.analytics.AnalyticsManager.trackLogin("Google Sign-In")
                         updateProfileUI()
                         Toast.makeText(requireContext(), "Berhasil login sebagai ${profile.displayName}", Toast.LENGTH_SHORT).show()
                     }
@@ -124,6 +125,35 @@ class ProfileFragment : Fragment() {
             updateProfileUI()
             Toast.makeText(requireContext(), "Akun telah keluar", Toast.LENGTH_SHORT).show()
         }
+
+        binding.btnPremiumAction.setOnClickListener {
+            val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(requireContext())
+            if (isPrem) {
+                val code = com.cinemahub.app.core.premium.PremiumManager.getLicenseCode() ?: "TERVERIFIKASI"
+                AlertDialog.Builder(requireContext())
+                    .setTitle("👑 Status VIP CinemaHub")
+                    .setMessage("Perangkat Anda berstatus AKTIF VIP Seumur Hidup.\n\nKode Lisensi: $code\nDevice ID: ${com.cinemahub.app.core.analytics.AnalyticsManager.getAnonymousId()}\n\nSemua hak akses Full HD 1080p, Watchlist & Lanjut Menonton tanpa batas telah aktif!")
+                    .setPositiveButton("OK", null)
+                    .show()
+            } else {
+                com.cinemahub.app.ui.premium.PremiumBottomSheetFragment.newInstance {
+                    updateProfileUI()
+                }.show(parentFragmentManager, com.cinemahub.app.ui.premium.PremiumBottomSheetFragment.TAG)
+            }
+        }
+
+        binding.switchNewReleaseNotification.setOnCheckedChangeListener { _, isChecked ->
+            com.cinemahub.app.core.premium.PremiumManager.setNotificationEnabled(isChecked)
+            if (isChecked && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(
+                        requireContext(),
+                        android.Manifest.permission.POST_NOTIFICATIONS
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
+                }
+            }
+        }
     }
 
     private fun initiateGoogleLogin() {
@@ -164,6 +194,7 @@ class ProfileFragment : Fragment() {
                     isGoogleAccount = true
                 )
                 userManager.saveUser(profile)
+                com.cinemahub.app.core.analytics.AnalyticsManager.trackLogin("Profil: $name")
                 updateProfileUI()
                 Toast.makeText(requireContext(), "Profil berhasil diperbarui: $name", Toast.LENGTH_SHORT).show()
             }
@@ -202,12 +233,33 @@ class ProfileFragment : Fragment() {
             binding.btnLogoutUser.visibility = View.GONE
         }
 
+        // Tampilkan Status VIP Premium
+        val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(requireContext())
+        if (isPrem) {
+            binding.tvPremiumCardTitle.text = "👑 Member CinemaHub VIP Aktif"
+            binding.tvPremiumCardSubtitle.text = "Status: Seumur Hidup (1080p FHD & Unlimited Aktif)"
+            binding.btnPremiumAction.text = "Perangkat Ini Berstatus VIP Seumur Hidup ✓"
+            binding.btnPremiumAction.setBackgroundColor(0xFF10B981.toInt())
+            binding.layoutNotificationToggle.visibility = View.VISIBLE
+            binding.switchNewReleaseNotification.isChecked = com.cinemahub.app.core.premium.PremiumManager.isNotificationEnabled()
+            binding.tvProfileBadge.text = "👑 VIP Seumur Hidup"
+            binding.tvProfileBadge.setTextColor(0xFFFBBF24.toInt())
+        } else {
+            binding.tvPremiumCardTitle.text = "CinemaHub VIP Seumur Hidup"
+            binding.tvPremiumCardSubtitle.text = "Streaming 1080p FHD, Watchlist Tanpa Batas, & Rilis Baru"
+            binding.btnPremiumAction.text = "Upgrade ke VIP — Rp 10.000 (Seumur Hidup)"
+            binding.btnPremiumAction.setBackgroundColor(0xFFFBBF24.toInt())
+            binding.layoutNotificationToggle.visibility = View.GONE
+        }
+
         loadWishlistData()
     }
 
     private fun loadWishlistData() {
         val list = wishlistManager.getWishlist()
-        binding.tvWishlistCount.text = "${list.size} Film"
+        val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(requireContext())
+        val limitSuffix = if (isPrem) "" else " / ${com.cinemahub.app.core.premium.PremiumManager.FREE_WATCHLIST_LIMIT}"
+        binding.tvWishlistCount.text = "${list.size}$limitSuffix Film"
 
         if (list.isEmpty()) {
             binding.layoutEmptyWishlist.visibility = View.VISIBLE

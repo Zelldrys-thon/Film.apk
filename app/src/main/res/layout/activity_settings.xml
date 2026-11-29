@@ -112,7 +112,7 @@
                                 android:layout_width="32dp"
                                 android:layout_height="32dp"
                                 android:layout_gravity="center"
-                                android:background="#E50914" />
+                                android:background="#38BDF8" />
                         </FrameLayout>
 
                         <!-- Cyan -->
@@ -397,6 +397,35 @@
                         app:cornerRadius="8dp"
                         app:strokeColor="@color/stroke_card"
                         app:strokeWidth="1dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnDeveloperDashboard"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="@color/bg_surface_elevated"
+                        android:text="📊 Dashboard Developer &amp; Analitik"
+                        android:textAllCaps="false"
+                        android:textColor="@color/cinema_accent"
+                        android:textSize="12sp"
+                        app:cornerRadius="8dp"
+                        app:strokeColor="@color/stroke_card"
+                        app:strokeWidth="1dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTestBackendConnection"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="@color/bg_surface_elevated"
+                        android:text="📡 Cek / Ubah Koneksi Server Backend"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        app:cornerRadius="8dp"
+                        app:strokeColor="@color/stroke_card"
+                        app:strokeWidth="1dp" />
+
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

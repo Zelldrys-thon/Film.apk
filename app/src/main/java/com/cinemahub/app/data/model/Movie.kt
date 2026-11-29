@@ -21,5 +21,6 @@ data class Movie(
     val isPopular: Boolean = false,
     val isLatest: Boolean = false,
     val trailerKey: String? = null,
-    val tagline: String? = null
+    val tagline: String? = null,
+    val imdbId: String? = null
 ) : Serializable

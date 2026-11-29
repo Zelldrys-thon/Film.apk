@@ -453,6 +453,10 @@
         <button class="filter-btn" data-days="365">1 Tahun</button>
       </div>
 
+      <a href="#premium-section" class="btn-secondary" style="background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; text-decoration: none; font-weight: 600;">
+        ⭐ Lisensi Premium
+      </a>
+
       <button class="btn-secondary" id="btnRefresh" title="Muat ulang data">
         🔄 Refresh
       </button>
@@ -596,6 +600,92 @@
           </thead>
           <tbody id="onlineTableBody">
             <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 18px;">Belum ada user yang terdeteksi online dalam 5 menit terakhir. Buka atau putar film di aplikasi v1.0.6 untuk melihat data langsung!</td></tr>
+          </tbody>
+        </table>
+    <!-- ⭐ SECTION LISENSI & VOUCHER PREMIUM SEUMUR HIDUP -->
+    <div id="premium-section" class="chart-card full-width" style="margin-bottom: 28px; border: 1px solid rgba(245, 158, 11, 0.35); background: radial-gradient(circle at 10% 0%, rgba(245, 158, 11, 0.1) 0%, rgba(15, 23, 42, 0.95) 70%);">
+      <div class="chart-header" style="border-bottom: 1px solid rgba(245, 158, 11, 0.2); padding-bottom: 16px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div style="width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+            👑
+          </div>
+          <div>
+            <h3 style="color: #fde68a; font-size: 17px;">Manajemen Lisensi &amp; Voucher Premium (Transfer BCA)</h3>
+            <span style="color: #cbd5e1; font-size: 12px;">BCA <strong>0462086910</strong> A.n <strong>Sri Busono Wati</strong> • Tarif <strong>Rp 10.000</strong> (Seumur Hidup) • WA Konfirmasi <strong>088216166515</strong></span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn-secondary" id="btnGenLicense" style="background: #f59e0b; color: #000; font-weight: 700; border: none; padding: 8px 16px; cursor: pointer; border-radius: 8px;">
+            ➕ Generate Kode Voucher Baru
+          </button>
+        </div>
+      </div>
+
+      <!-- Ringkasan Statistik Premium -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 18px 0;">
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 12px; padding: 14px;">
+          <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Total Voucher Dibuat</div>
+          <div style="font-size: 24px; font-weight: 800; color: #f8fafc; margin-top: 4px;" id="statTotalVouchers">0</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 12px; padding: 14px;">
+          <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Voucher Terpakai (Redeemed)</div>
+          <div style="font-size: 24px; font-weight: 800; color: #10b981; margin-top: 4px;" id="statRedeemedVouchers">0</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 12px; padding: 14px;">
+          <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Device Premium Aktif</div>
+          <div style="font-size: 24px; font-weight: 800; color: #38bdf8; margin-top: 4px;" id="statActiveDevices">0</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 12px; padding: 14px;">
+          <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Estimasi Omset BCA (Rp 10.000/user)</div>
+          <div style="font-size: 24px; font-weight: 800; color: #f59e0b; margin-top: 4px;" id="statTotalRevenue">Rp 0</div>
+        </div>
+      </div>
+
+      <!-- Quick Action: Aktivasi Langsung Device ID -->
+      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--card-border); border-radius: 12px; padding: 16px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+        <span style="font-size: 13px; font-weight: 600; color: #e2e8f0;">⚡ Aktivasi Langsung via Device ID:</span>
+        <input type="text" id="inputDirectDeviceId" placeholder="Masukkan Anonymous Device ID pembeli dari chat WA..." style="flex: 1; min-width: 250px; background: rgba(0,0,0,0.4); border: 1px solid var(--card-border); color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-family: monospace;">
+        <button class="btn-secondary" id="btnDirectActivate" style="background: #10b981; color: #fff; font-weight: 600; border: none; padding: 8px 16px; cursor: pointer;">
+          ✓ Aktifkan Sekarang
+        </button>
+      </div>
+
+      <!-- Tabel 1: Daftar Voucher Lisensi -->
+      <h4 style="font-size: 14px; color: #fde68a; margin-bottom: 10px;">🎟️ Daftar Kode Voucher / Lisensi</h4>
+      <div class="table-container" style="max-height: 280px; overflow-y: auto; margin-bottom: 24px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Kode Voucher</th>
+              <th>Status</th>
+              <th>Dibuat</th>
+              <th>Digunakan Oleh Device</th>
+              <th>Waktu Redeem</th>
+              <th>Aksi Cepat</th>
+            </tr>
+          </thead>
+          <tbody id="licensesTableBody">
+            <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 14px;">Memuat data lisensi...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Tabel 2: Daftar Device Premium Aktif -->
+      <h4 style="font-size: 14px; color: #38bdf8; margin-bottom: 10px;">👑 Perangkat Premium Aktif</h4>
+      <div class="table-container" style="max-height: 240px; overflow-y: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Device ID</th>
+              <th>Status</th>
+              <th>Kode Lisensi</th>
+              <th>Tanggal Aktivasi</th>
+              <th>Masa Aktif</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="devicesTableBody">
+            <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 14px;">Memuat data perangkat...</td></tr>
           </tbody>
         </table>
       </div>
@@ -1061,7 +1151,162 @@
       loadVersions();
       loadRetention();
       loadCrashes();
+      loadPremiumData();
     }
+
+    async function loadPremiumData() {
+      try {
+        const [licenses, devices] = await Promise.all([
+          apiFetch('/api/developer/premium/licenses'),
+          apiFetch('/api/developer/premium/devices')
+        ]);
+
+        const totalVouchers = licenses.length;
+        const redeemedVouchers = licenses.filter(l => l.status === 'REDEEMED').length;
+        const activeDevices = devices.filter(d => d.status === 'ACTIVE').length;
+        const totalRevenue = activeDevices * 10000;
+
+        document.getElementById('statTotalVouchers').textContent = totalVouchers;
+        document.getElementById('statRedeemedVouchers').textContent = redeemedVouchers;
+        document.getElementById('statActiveDevices').textContent = activeDevices;
+        document.getElementById('statTotalRevenue').textContent = 'Rp ' + totalRevenue.toLocaleString('id-ID');
+
+        const licBody = document.getElementById('licensesTableBody');
+        if (!licenses || licenses.length === 0) {
+          licBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 14px;">Belum ada kode voucher yang digenerate. Klik tombol kuning di atas untuk membuat.</td></tr>';
+        } else {
+          licBody.innerHTML = licenses.map(l => {
+            const isRedeemed = l.status === 'REDEEMED';
+            const isRevoked = l.status === 'REVOKED';
+            const statusBadge = isRedeemed
+              ? '<span style="background: rgba(16, 185, 129, 0.15); color: #34d399; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px;">REDEEMED</span>'
+              : isRevoked
+              ? '<span style="background: rgba(239, 68, 68, 0.15); color: #f87171; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px;">REVOKED</span>'
+              : '<span style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px;">TERSEDIA</span>';
+
+            return `
+              <tr>
+                <td style="font-family: monospace; font-weight: 700; color: #fde68a; font-size: 13px;">${l.code}</td>
+                <td>${statusBadge}</td>
+                <td style="color: var(--text-muted); font-size: 11.5px;">${l.created_at || '-'}</td>
+                <td style="font-family: monospace; font-size: 12px; color: #93c5fd;">${l.redeemed_by_device ? l.redeemed_by_device.slice(0, 14) + '...' : '-'}</td>
+                <td style="color: var(--text-muted); font-size: 11.5px;">${l.redeemed_at || '-'}</td>
+                <td style="display: flex; gap: 6px;">
+                  <button class="btn-secondary" onclick="copyWaText('${l.code}')" style="padding: 4px 8px; font-size: 11px; background: rgba(16, 185, 129, 0.2); color: #34d399; border: none;" title="Salin pesan balasan WA untuk pembeli">
+                    💬 Balas WA
+                  </button>
+                  <button class="btn-secondary" onclick="copyCodeOnly('${l.code}')" style="padding: 4px 8px; font-size: 11px;" title="Salin kode saja">
+                    📋 Salin
+                  </button>
+                  ${!isRevoked ? `<button class="btn-secondary btn-danger" onclick="revokeLicense('${l.code}')" style="padding: 4px 8px; font-size: 11px;">Batalkan</button>` : ''}
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        const devBody = document.getElementById('devicesTableBody');
+        if (!devices || devices.length === 0) {
+          devBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 14px;">Belum ada perangkat yang berstatus Premium.</td></tr>';
+        } else {
+          devBody.innerHTML = devices.map(d => {
+            const isActive = d.status === 'ACTIVE';
+            return `
+              <tr>
+                <td style="font-family: monospace; font-size: 12px; color: #38bdf8;">${d.device_id}</td>
+                <td>${isActive ? '<span style="color: #34d399; font-weight: 700; font-size: 11px;">● AKTIF VIP</span>' : '<span style="color: #f87171; font-size: 11px;">DICABUT</span>'}</td>
+                <td style="font-family: monospace; font-size: 12px; color: #fde68a;">${d.license_code || 'MANUAL'}</td>
+                <td style="color: var(--text-muted); font-size: 11.5px;">${d.activated_at || '-'}</td>
+                <td><span style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px;">SEUMUR HIDUP</span></td>
+                <td>
+                  ${isActive ? `<button class="btn-secondary btn-danger" onclick="revokeDevice('${d.device_id}')" style="padding: 4px 8px; font-size: 11px;">Cabut</button>` : '-'}
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      } catch (e) {
+        console.error('Gagal memuat data premium:', e);
+      }
+    }
+
+    window.copyCodeOnly = function(code) {
+      navigator.clipboard.writeText(code).then(() => {
+        alert('Kode voucher ' + code + ' disalin ke clipboard!');
+      });
+    };
+
+    window.copyWaText = function(code) {
+      const msg = `Halo kak! Terima kasih banyak atas pembayarannya ke BCA Sri Busono Wati. 🙏\n\nBerikut kode voucher aktivasi CinemaHub VIP Seumur Hidup kakak:\n👉 *${code}*\n\nCara Aktivasi di HP Kakak:\n1. Buka aplikasi CinemaHub\n2. Masuk ke menu Profil\n3. Klik "Upgrade ke Premium"\n4. Masukkan kode voucher di atas lalu klik "Aktivasi"\n\nPerangkat kakak langsung aktif Premium Seumur Hidup! Selamat menonton film Full HD 1080p tanpa batas. 🎬✨`;
+      navigator.clipboard.writeText(msg).then(() => {
+        alert('Pesan balasan WhatsApp lengkap untuk pembeli berhasil disalin! Silakan langsung paste di chat WA pembeli.');
+      });
+    };
+
+    window.revokeLicense = async function(code) {
+      if (!confirm('Yakin ingin membatalkan/mencabut kode voucher: ' + code + '?')) return;
+      try {
+        await apiFetch('/api/developer/premium/licenses/revoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        });
+        loadPremiumData();
+      } catch (err) {
+        alert('Gagal: ' + err.message);
+      }
+    };
+
+    window.revokeDevice = async function(deviceId) {
+      if (!confirm('Yakin ingin mencabut status Premium perangkat: ' + deviceId + '?')) return;
+      try {
+        await apiFetch('/api/developer/premium/devices/revoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_id: deviceId })
+        });
+        loadPremiumData();
+      } catch (err) {
+        alert('Gagal: ' + err.message);
+      }
+    };
+
+    document.getElementById('btnGenLicense').addEventListener('click', async () => {
+      try {
+        const res = await apiFetch('/api/developer/premium/licenses/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        if (res && res.code) {
+          copyWaText(res.code);
+          loadPremiumData();
+        }
+      } catch (err) {
+        alert('Gagal generate: ' + err.message);
+      }
+    });
+
+    document.getElementById('btnDirectActivate').addEventListener('click', async () => {
+      const input = document.getElementById('inputDirectDeviceId');
+      const devId = (input.value || '').trim();
+      if (!devId) {
+        alert('Silakan masukkan Device ID pembeli terlebih dahulu.');
+        return;
+      }
+      try {
+        const res = await apiFetch('/api/developer/premium/devices/activate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_id: devId })
+        });
+        alert(res.message || 'Perangkat berhasil diaktifkan!');
+        input.value = '';
+        loadPremiumData();
+      } catch (err) {
+        alert('Gagal: ' + err.message);
+      }
+    });
 
     // Filter Rentang Hari
     document.querySelectorAll('#daysFilterGroup .filter-btn').forEach(btn => {

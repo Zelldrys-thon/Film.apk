@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import com.cinemahub.app.R
+import com.cinemahub.app.core.ui.CinemaAnimations
 import com.cinemahub.app.data.model.Movie
 import com.cinemahub.app.databinding.ActivityMovieDetailBinding
 import com.cinemahub.app.ui.adapter.CastAdapter
@@ -27,6 +28,7 @@ class MovieDetailActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_MOVIE_ID = "extra_movie_id"
+        const val EXTRA_START_POSITION_MS = "extra_start_position_ms"
     }
 
     private lateinit var binding: ActivityMovieDetailBinding
@@ -35,6 +37,8 @@ class MovieDetailActivity : AppCompatActivity() {
     private var currentMovieId: String? = null
     private var currentTrailerKey: String? = null
     private var currentMovie: Movie? = null
+    private var startPositionMs: Long = 0L
+    private var similarAdapter: com.cinemahub.app.ui.adapter.MovieCardAdapter? = null
     private val wishlistManager by lazy { com.cinemahub.app.core.wishlist.WishlistManager.getInstance(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,13 +53,43 @@ class MovieDetailActivity : AppCompatActivity() {
             return
         }
 
+        startPositionMs = intent.getLongExtra(EXTRA_START_POSITION_MS, 0L)
+        if (startPositionMs == 0L) {
+            startPositionMs = com.cinemahub.app.core.progress.WatchProgressManager.getProgress(this, currentMovieId ?: "")?.positionMs ?: 0L
+        }
+
         setupListeners()
         observeViewModel()
+        updateWatchButtonLabel()
+        CinemaAnimations.animatePageReveal(binding.root, 260L)
 
         currentMovieId?.let { viewModel.loadMovie(it) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateWatchButtonLabel()
+    }
+
+    private fun updateWatchButtonLabel() {
+        val id = currentMovieId ?: return
+        val progress = com.cinemahub.app.core.progress.WatchProgressManager.getProgress(this, id)
+        if (progress != null && progress.positionMs > 2000) {
+            startPositionMs = progress.positionMs
+            val remainMin = progress.remainingMinutes
+            binding.btnWatchMovie.text = if (remainMin > 0) "Lanjutkan Menonton (${remainMin}m)" else "Lanjutkan Menonton"
+        } else {
+            startPositionMs = 0L
+            binding.btnWatchMovie.text = getString(R.string.btn_watch)
+        }
+    }
+
     private fun setupListeners() {
+        CinemaAnimations.attachPressEffect(binding.btnBack, 0.92f)
+        CinemaAnimations.attachPressEffect(binding.btnWishlist, 0.92f)
+        CinemaAnimations.attachPressEffect(binding.btnWatchMovie, 0.97f)
+        CinemaAnimations.attachPressEffect(binding.btnWatchTrailer, 0.97f)
+
         binding.btnBack.setOnClickListener {
             finish()
         }
@@ -63,10 +97,27 @@ class MovieDetailActivity : AppCompatActivity() {
         binding.btnWishlist.setOnClickListener {
             val movie = currentMovie
             if (movie != null) {
-                val added = wishlistManager.toggleWishlist(movie)
-                updateWishlistIcon(added)
-                val msg = if (added) "Ditambahkan ke Wishlist Profil" else "Dihapus dari Wishlist Profil"
-                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                when (wishlistManager.toggleWishlistWithStatus(movie)) {
+                    com.cinemahub.app.core.wishlist.WishlistManager.ToggleResult.ADDED -> {
+                        updateWishlistIcon(true)
+                        Toast.makeText(this, "Ditambahkan ke Wishlist Profil", Toast.LENGTH_SHORT).show()
+                    }
+                    com.cinemahub.app.core.wishlist.WishlistManager.ToggleResult.REMOVED -> {
+                        updateWishlistIcon(false)
+                        Toast.makeText(this, "Dihapus dari Wishlist Profil", Toast.LENGTH_SHORT).show()
+                    }
+                    com.cinemahub.app.core.wishlist.WishlistManager.ToggleResult.LIMIT_REACHED -> {
+                        androidx.appcompat.app.AlertDialog.Builder(this)
+                            .setTitle("📌 Batas Watchlist Tercapai")
+                            .setMessage("Pengguna gratis dibatasi maksimal 30 film di Wishlist.\n\nUpgrade ke CinemaHub VIP Seumur Hidup hanya Rp 10.000 untuk menikmati Watchlist & Riwayat tanpa batas!")
+                            .setPositiveButton("Upgrade VIP") { _, _ ->
+                                com.cinemahub.app.ui.premium.PremiumBottomSheetFragment.newInstance()
+                                    .show(supportFragmentManager, com.cinemahub.app.ui.premium.PremiumBottomSheetFragment.TAG)
+                            }
+                            .setNegativeButton("Nanti", null)
+                            .show()
+                    }
+                }
             }
         }
 
@@ -77,8 +128,15 @@ class MovieDetailActivity : AppCompatActivity() {
         binding.btnWatchMovie.setOnClickListener {
             val movie = currentMovie ?: return@setOnClickListener
 
+            // Cek cache stream instan terlebih dahulu (hasil background prefetch -> 0ms lag!)
+            val cachedStream = StreamRepository.getCachedStreamServers(movie.id, movie.title)
+            if (cachedStream != null && cachedStream.servers.isNotEmpty()) {
+                launchPlayer(movie, cachedStream)
+                return@setOnClickListener
+            }
+
             binding.btnWatchMovie.isEnabled = false
-            binding.btnWatchMovie.text = "Menghubungkan Server..."
+            binding.btnWatchMovie.text = "Menyiapkan Stream..."
             binding.pbDetailLoading.visibility = View.VISIBLE
 
             lifecycleScope.launch {
@@ -91,14 +149,10 @@ class MovieDetailActivity : AppCompatActivity() {
 
                     binding.pbDetailLoading.visibility = View.GONE
                     binding.btnWatchMovie.isEnabled = true
-                    binding.btnWatchMovie.text = getString(R.string.btn_watch)
+                    updateWatchButtonLabel()
 
                     if (streamResponse.servers.isNotEmpty()) {
-                        val intent = Intent(this@MovieDetailActivity, PlayerActivity::class.java).apply {
-                            putExtra(PlayerActivity.EXTRA_MOVIE_TITLE, movie.title)
-                            putExtra(PlayerActivity.EXTRA_STREAM_RESPONSE, streamResponse)
-                        }
-                        startActivity(intent)
+                        launchPlayer(movie, streamResponse)
                     } else {
                         Toast.makeText(
                             this@MovieDetailActivity,
@@ -109,7 +163,7 @@ class MovieDetailActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     binding.pbDetailLoading.visibility = View.GONE
                     binding.btnWatchMovie.isEnabled = true
-                    binding.btnWatchMovie.text = getString(R.string.btn_watch)
+                    updateWatchButtonLabel()
                     Toast.makeText(
                         this@MovieDetailActivity,
                         "Gagal menghubungkan ke server video",
@@ -149,11 +203,61 @@ class MovieDetailActivity : AppCompatActivity() {
                 bindMovieDetails(movie)
             }
         }
+
+        viewModel.similarMovies.observe(this) { list ->
+            if (list.isNotEmpty()) {
+                binding.layoutSimilarMovies.visibility = View.VISIBLE
+                if (similarAdapter == null) {
+                    similarAdapter = com.cinemahub.app.ui.adapter.MovieCardAdapter(list) { similarMovie ->
+                        val intent = Intent(this@MovieDetailActivity, MovieDetailActivity::class.java).apply {
+                            putExtra(EXTRA_MOVIE_ID, similarMovie.id)
+                        }
+                        startActivity(intent)
+                        @Suppress("DEPRECATION")
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                    }
+                    binding.rvSimilarMovies.layoutManager = LinearLayoutManager(
+                        this@MovieDetailActivity,
+                        LinearLayoutManager.HORIZONTAL,
+                        false
+                    )
+                    binding.rvSimilarMovies.setHasFixedSize(true)
+                    binding.rvSimilarMovies.adapter = similarAdapter
+                } else {
+                    similarAdapter?.updateData(list)
+                }
+            } else {
+                binding.layoutSimilarMovies.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun launchPlayer(movie: Movie, streamResponse: com.cinemahub.app.data.model.StreamResponse) {
+        val intent = Intent(this@MovieDetailActivity, PlayerActivity::class.java).apply {
+            putExtra(PlayerActivity.EXTRA_MOVIE_TITLE, movie.title)
+            putExtra(PlayerActivity.EXTRA_STREAM_RESPONSE, streamResponse)
+            putExtra(PlayerActivity.EXTRA_TMDB_ID, movie.id)
+            putExtra(PlayerActivity.EXTRA_IMDB_ID, movie.imdbId)
+            putExtra(PlayerActivity.EXTRA_MOVIE_YEAR, movie.releaseYear)
+            putExtra(PlayerActivity.EXTRA_POSTER_URL, movie.posterUrl)
+            putExtra(PlayerActivity.EXTRA_BACKDROP_URL, movie.backdropUrl)
+            putExtra(PlayerActivity.EXTRA_START_POSITION_MS, startPositionMs)
+        }
+        startActivity(intent)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
     private fun bindMovieDetails(movie: Movie) {
         currentMovie = movie
         currentTrailerKey = movie.trailerKey
+
+        // Prefetch server video di background secara asinkron agar saat user klik "Tonton Film", pemutaran instan tanpa lag!
+        StreamRepository.prefetchStreamServers(
+            title = movie.title,
+            year = movie.releaseYear,
+            tmdbId = movie.id
+        )
 
         val isSaved = wishlistManager.isWishlisted(movie.id)
         updateWishlistIcon(isSaved)

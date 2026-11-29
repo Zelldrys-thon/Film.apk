@@ -8,6 +8,30 @@ const analyticsRoutes = require('./analytics/routes');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// In-memory TTL Cache untuk mempercepat pengambilan stream & subtitle secara instan
+const streamCache = new Map();
+const subtitleCache = new Map();
+const STREAM_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
+const SUBTITLE_CACHE_TTL_MS = 60 * 60 * 1000; // 60 menit
+
+function getFromCache(cacheMap, key) {
+  const entry = cacheMap.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    cacheMap.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function saveToCache(cacheMap, key, data, ttlMs, maxSize = 200) {
+  if (cacheMap.size >= maxSize) {
+    const oldestKey = cacheMap.keys().next().value;
+    if (oldestKey) cacheMap.delete(oldestKey);
+  }
+  cacheMap.set(key, { data, expiresAt: Date.now() + ttlMs });
+}
+
 app.use(cors());
 app.use(express.json());
 
@@ -34,11 +58,17 @@ app.get('/api/stream', async (req, res) => {
     });
   }
 
+  const cacheKey = `${tmdb_id || ''}_${(title || '').toLowerCase()}_${year || ''}`;
+  const cached = getFromCache(streamCache, cacheKey);
+  if (cached) {
+    return res.json({ ...cached, cached: true });
+  }
+
   console.log(`[API /api/stream] Request masuk untuk: "${title}" (Tahun: ${year}, TMDB ID: ${tmdb_id})`);
 
   let lk21Result = null;
 
-  // 1. Coba scraping ke mirror LK21 terlebih dahulu
+  // 1. Coba scraping ke mirror LK21 secara paralel (dibatasi ketat 2.8 detik di scraper)
   if (title) {
     try {
       lk21Result = await scrapeLK21(title, year);
@@ -51,13 +81,14 @@ app.get('/api/stream', async (req, res) => {
   const fallbackResult = resolveEmbedStreams(tmdb_id, title, year);
 
   // 3. Gabungkan server jika LK21 berhasil, atau gunakan fallback jika LK21 gagal/diblokir
+  let payload;
   if (lk21Result && lk21Result.success && lk21Result.servers.length > 0) {
     const allServers = [
       ...fallbackResult.servers,
       ...lk21Result.servers
     ];
 
-    return res.json({
+    payload = {
       success: true,
       source: 'TMDB + LK21',
       title: lk21Result.movieTitle || title,
@@ -65,9 +96,9 @@ app.get('/api/stream', async (req, res) => {
       primaryStreamUrl: allServers[0].url,
       primaryStreamType: allServers[0].type,
       servers: allServers
-    });
+    };
   } else {
-    return res.json({
+    payload = {
       success: fallbackResult.success,
       source: 'TMDB Stream Resolver',
       title: title || 'Film Bioskop',
@@ -75,8 +106,13 @@ app.get('/api/stream', async (req, res) => {
       primaryStreamUrl: fallbackResult.primaryStreamUrl,
       primaryStreamType: fallbackResult.primaryStreamType,
       servers: fallbackResult.servers
-    });
+    };
   }
+
+  if (payload.success && payload.servers.length > 0) {
+    saveToCache(streamCache, cacheKey, payload, STREAM_CACHE_TTL_MS);
+  }
+  return res.json(payload);
 });
 
 // Endpoint Tambahan: Resolusi & Proxy Subtitle Film

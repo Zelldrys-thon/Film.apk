@@ -33,9 +33,18 @@ class UpdatePreferences(context: Context) {
         prefs.edit().putLong(KEY_LAST_CHECK_TIME, timestamp).apply()
     }
 
+    fun getPostponedVersion(): String {
+        return prefs.getString(KEY_POSTPONED_VERSION, "") ?: ""
+    }
+
+    fun setPostponedVersion(version: String) {
+        prefs.edit().putString(KEY_POSTPONED_VERSION, version.trim()).apply()
+    }
+
     companion object {
         private const val KEY_GITHUB_REPO = "key_github_repo"
         private const val KEY_GITHUB_TOKEN = "key_github_token"
         private const val KEY_LAST_CHECK_TIME = "key_last_check_time"
+        private const val KEY_POSTPONED_VERSION = "key_postponed_version"
     }
 }

@@ -21,16 +21,16 @@ class ThemePreferences(context: Context) {
         private const val KEY_THEME_ID = "key_theme_id"
 
         val THEMES = listOf(
-            AppThemeOption("red", "Cinematic Red (Default)", "#E50914", Color.parseColor("#E50914")),
-            AppThemeOption("cyan", "Neon Cyan", "#00E5FF", Color.parseColor("#00E5FF")),
-            AppThemeOption("green", "Emerald Green", "#00E676", Color.parseColor("#00E676")),
-            AppThemeOption("purple", "Cyberpunk Purple", "#D500F9", Color.parseColor("#D500F9")),
-            AppThemeOption("gold", "Golden Luxury", "#FFD700", Color.parseColor("#FFD700"))
+            AppThemeOption("navy", "Cinematic Navy (Default)", "#38BDF8", Color.parseColor("#38BDF8")),
+            AppThemeOption("cyan", "Deep Ocean", "#00E5FF", Color.parseColor("#00E5FF")),
+            AppThemeOption("red", "Classic Cinema Red", "#E50914", Color.parseColor("#E50914")),
+            AppThemeOption("purple", "Mysterious Indigo", "#818CF8", Color.parseColor("#818CF8")),
+            AppThemeOption("gold", "Golden Noir", "#FFD700", Color.parseColor("#FFD700"))
         )
     }
 
     fun getSelectedTheme(): AppThemeOption {
-        val id = prefs.getString(KEY_THEME_ID, "red") ?: "red"
+        val id = prefs.getString(KEY_THEME_ID, "navy") ?: "navy"
         return THEMES.find { it.id == id } ?: THEMES.first()
     }
 

@@ -38,7 +38,8 @@ data class TmdbMovieDetailDto(
     @SerializedName("tagline") val tagline: String? = null,
     @SerializedName("status") val status: String? = null,
     @SerializedName("credits") val credits: TmdbCreditsDto? = null,
-    @SerializedName("videos") val videos: TmdbVideosDto? = null
+    @SerializedName("videos") val videos: TmdbVideosDto? = null,
+    @SerializedName("imdb_id") val imdbId: String? = null
 )
 
 data class TmdbGenreDto(

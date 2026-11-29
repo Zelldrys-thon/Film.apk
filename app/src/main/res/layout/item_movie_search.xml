@@ -10,7 +10,7 @@
     android:focusable="true"
     app:cardBackgroundColor="@color/bg_surface"
     app:cardCornerRadius="14dp"
-    app:cardElevation="0dp"
+    app:cardElevation="3dp"
     app:strokeColor="@color/stroke_card"
     app:strokeWidth="1dp">
 

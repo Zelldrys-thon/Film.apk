@@ -83,13 +83,15 @@ class AppUpdateManager(private val context: Context) {
                             "Rilis '${release.tagName}' ditemukan di repositori, tetapi belum ada file APK (.apk) yang dilampirkan pada aset rilis."
                         )
 
-                    val currentVersion = BuildConfig.VERSION_NAME
-                    val newVersion = release.tagName.removePrefix("v").removePrefix("V")
+                    val currentVersion = getLocalVersionName()
+                    val cleanCurrentVersion = extractSemanticVersion(currentVersion)
+                    val rawTag = release.tagName.ifBlank { release.name.orEmpty() }
+                    val newVersion = extractSemanticVersion(rawTag)
 
-                    if (isVersionNewer(newVersion, currentVersion)) {
+                    if (isVersionNewer(newVersion, cleanCurrentVersion)) {
                         UpdateCheckResult.UpdateAvailable(
                             AppUpdateInfo(
-                                currentVersion = currentVersion,
+                                currentVersion = cleanCurrentVersion,
                                 newVersion = newVersion,
                                 releaseTitle = release.name ?: "Pembaruan Film APK v$newVersion",
                                 releaseNotes = release.body ?: "Pembaruan versi terbaru bioskop & streaming.",
@@ -101,7 +103,7 @@ class AppUpdateManager(private val context: Context) {
                             )
                         )
                     } else {
-                        UpdateCheckResult.UpToDate(currentVersion)
+                        UpdateCheckResult.UpToDate(cleanCurrentVersion)
                     }
                 }
                 else -> {
@@ -226,15 +228,48 @@ class AppUpdateManager(private val context: Context) {
         activity.startActivity(installIntent)
     }
 
+    fun getLocalVersionName(): String {
+        return try {
+            val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(
+                    context.packageName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            }
+            packageInfo.versionName?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME
+        } catch (e: Exception) {
+            BuildConfig.VERSION_NAME
+        }
+    }
+
     companion object {
+        fun extractSemanticVersion(raw: String): String {
+            val trimmed = raw.trim()
+            val match = Regex("""\d+(?:\.\d+)+""").find(trimmed)
+            return match?.value ?: trimmed.removePrefix("v").removePrefix("V").trim()
+        }
+
+        fun parseVersionComponents(versionStr: String): List<Int> {
+            val clean = extractSemanticVersion(versionStr)
+            return clean.split(".")
+                .filter { it.isNotEmpty() }
+                .mapNotNull { part ->
+                    val digits = part.takeWhile { it.isDigit() }
+                    digits.toIntOrNull()
+                }
+        }
+
         fun isVersionNewer(newVer: String, currentVer: String): Boolean {
-            val vNew = newVer.trim().removePrefix("v").removePrefix("V").split(".")
-            val vCur = currentVer.trim().removePrefix("v").removePrefix("V").split(".")
+            val vNew = parseVersionComponents(newVer)
+            val vCur = parseVersionComponents(currentVer)
             val maxLen = maxOf(vNew.size, vCur.size)
 
             for (i in 0 until maxLen) {
-                val pNew = vNew.getOrNull(i)?.toIntOrNull() ?: 0
-                val pCur = vCur.getOrNull(i)?.toIntOrNull() ?: 0
+                val pNew = vNew.getOrNull(i) ?: 0
+                val pCur = vCur.getOrNull(i) ?: 0
                 if (pNew > pCur) return true
                 if (pNew < pCur) return false
             }

@@ -1,32 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Backgrounds -->
-    <color name="bg_dark">#0D0E12</color>
-    <color name="bg_surface">#16181F</color>
-    <color name="bg_surface_elevated">#20242D</color>
-    <color name="bg_chip">#272B37</color>
-    <color name="bg_search_bar">#1C1F27</color>
+    <!-- Dark Cinematic Navy & Deep Blue Backgrounds -->
+    <color name="bg_dark">#060A12</color>
+    <color name="bg_surface">#0D1524</color>
+    <color name="bg_surface_elevated">#142034</color>
+    <color name="bg_chip">#17263E</color>
+    <color name="bg_search_bar">#111C2E</color>
 
-    <!-- Accents & Branding -->
-    <color name="cinema_primary">#E50914</color>
-    <color name="cinema_primary_dark">#B20710</color>
-    <color name="cinema_accent">#FFA000</color>
-    <color name="cinema_rating">#FFC107</color>
-    <color name="cinema_badge">#2B1B1E</color>
+    <!-- Accents & Cool Cinematic Light Blue Branding -->
+    <color name="cinema_primary">#38BDF8</color>
+    <color name="cinema_primary_dark">#0284C7</color>
+    <color name="cinema_primary_container">#112944</color>
+    <color name="cinema_accent">#7DD3FC</color>
+    <color name="cinema_rating">#FBBF24</color>
+    <color name="cinema_badge">#0F1B2E</color>
 
-    <!-- Typography -->
-    <color name="text_primary">#FFFFFF</color>
-    <color name="text_secondary">#9CA3AF</color>
-    <color name="text_muted">#6B7280</color>
-    <color name="text_on_primary">#FFFFFF</color>
+    <!-- Typography (High Legibility & Atmospheric Slate) -->
+    <color name="text_primary">#F8FAFC</color>
+    <color name="text_secondary">#94A3B8</color>
+    <color name="text_muted">#64748B</color>
+    <color name="text_on_primary">#060A12</color>
 
-    <!-- Strokes & Dividers -->
-    <color name="stroke_card">#272A36</color>
-    <color name="divider_color">#1F232D</color>
+    <!-- Silhouettes, Borders & Depth -->
+    <color name="stroke_card">#1E2F4A</color>
+    <color name="stroke_card_subtle">#162338</color>
+    <color name="divider_color">#131F33</color>
 
-    <!-- Misc -->
+    <!-- Scrim, Overlays & Navigation -->
     <color name="transparent">#00000000</color>
-    <color name="overlay_scrim">#CC0D0E12</color>
-    <color name="nav_selected">#E50914</color>
-    <color name="nav_unselected">#7E8597</color>
+    <color name="overlay_scrim">#E6060A12</color>
+    <color name="nav_selected">#38BDF8</color>
+    <color name="nav_unselected">#64748B</color>
 </resources>
