@@ -220,14 +220,17 @@ app.get('/api/subtitles', async (req, res) => {
 });
 
 const server = http.createServer(app);
-attachWatchPartySocket(server);
+if (require.main === module) {
+  attachWatchPartySocket(server);
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`====================================================`);
+    console.log(`🚀 CinemaHub Backend berjalan di http://0.0.0.0:${PORT}`);
+    console.log(`- Health check: http://localhost:${PORT}/health`);
+    console.log(`- Stream API (OmegaTech): http://localhost:${PORT}/api/stream?subjectId=...&detailPath=...&se=0&ep=0`);
+    console.log(`- Watch Party (Socket.IO): http://localhost:${PORT}/watch-party`);
+    console.log(`- Developer Dashboard: http://localhost:${PORT}/developer`);
+    console.log(`====================================================`);
+  });
+}
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`====================================================`);
-  console.log(`🚀 CinemaHub Backend berjalan di http://0.0.0.0:${PORT}`);
-  console.log(`- Health check: http://localhost:${PORT}/health`);
-  console.log(`- Stream API (OmegaTech): http://localhost:${PORT}/api/stream?subjectId=...&detailPath=...&se=0&ep=0`);
-  console.log(`- Watch Party (Socket.IO): http://localhost:${PORT}/watch-party`);
-  console.log(`- Developer Dashboard: http://localhost:${PORT}/developer`);
-  console.log(`====================================================`);
-});
+module.exports = app;

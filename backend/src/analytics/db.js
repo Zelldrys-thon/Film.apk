@@ -1,8 +1,11 @@
 const { DatabaseSync } = require('node:sqlite');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 
-const dataDir = path.resolve(__dirname, '../../data');
+const dataDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'cinemahub-data')
+  : path.resolve(__dirname, '../../data');
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }

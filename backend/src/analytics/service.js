@@ -3,7 +3,10 @@ const fs = require('fs');
 const path = require('path');
 const { db } = require('./db');
 
-const PROOFS_DIR = path.resolve(__dirname, '../../data/proofs');
+const os = require('os');
+const PROOFS_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'cinemahub-proofs')
+  : path.resolve(__dirname, '../../data/proofs');
 if (!fs.existsSync(PROOFS_DIR)) {
   fs.mkdirSync(PROOFS_DIR, { recursive: true });
 }
