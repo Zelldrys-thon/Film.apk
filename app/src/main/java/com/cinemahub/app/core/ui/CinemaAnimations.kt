@@ -3,58 +3,84 @@ package com.cinemahub.app.core.ui
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.Context
+import android.provider.Settings
 import android.view.MotionEvent
 import android.view.View
-import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
+import android.view.animation.Interpolator
+import androidx.core.view.animation.PathInterpolatorCompat
 
 /**
- * Kumpulan utilitas animasi ringan berbasis transform & opacity (GPU-accelerated)
- * untuk pengalaman sinematik modern tanpa membebani main thread.
+ * Sistem Motion Global CinemaHub (GPU-accelerated: transform & opacity only).
+ * Menghormati preferensi system reduced-motion (ANIMATOR_DURATION_SCALE == 0).
  */
 object CinemaAnimations {
 
-    private val decelerate = DecelerateInterpolator(1.6f)
-    private val overshoot = OvershootInterpolator(1.4f)
+    const val DURATION_MICRO = 140L
+    const val DURATION_COMPONENT = 220L
+    const val DURATION_FLOATING = 280L
+    const val DURATION_PAGE = 260L
+
+    // Cubic-bezier ease-out sinematik (halus di akhir, tanpa pantulan berlebihan)
+    private val easeOutCinematic: Interpolator = PathInterpolatorCompat.create(0.22f, 1f, 0.36f, 1f)
+    private val easeInCinematic: Interpolator = PathInterpolatorCompat.create(0.4f, 0f, 1f, 1f)
+
+    fun isReducedMotionEnabled(context: Context?): Boolean {
+        if (!ValueAnimator.areAnimatorsEnabled()) return true
+        if (context == null) return false
+        return try {
+            val scale = Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+            scale == 0f
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     /**
-     * Efek micro-interaction (scale halus) saat kartu atau tombol ditekan / di-hover.
-     * Menggunakan ViewPropertyAnimator (GPU layer) tanpa alokasi objek berlebih.
+     * Efek micro-interaction (140ms) untuk sentuhan & hover pointer.
+     * Perangkat sentuh hanya mendapat press feedback; hover hanya aktif untuk mouse/trackpad.
      */
     @SuppressLint("ClickableViewAccessibility")
     fun attachPressEffect(view: View, pressedScale: Float = 0.96f) {
         view.setOnTouchListener { v, event ->
+            val dur = if (isReducedMotionEnabled(v.context)) 0L else DURATION_MICRO
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    v.animate().cancel()
                     v.animate()
                         .scaleX(pressedScale)
                         .scaleY(pressedScale)
-                        .setDuration(110L)
-                        .setInterpolator(decelerate)
+                        .setDuration(dur)
+                        .setInterpolator(easeOutCinematic)
                         .start()
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().cancel()
                     v.animate()
                         .scaleX(1f)
                         .scaleY(1f)
-                        .setDuration(160L)
-                        .setInterpolator(overshoot)
+                        .setDuration(dur)
+                        .setInterpolator(easeOutCinematic)
                         .start()
                 }
             }
-            false // Jangan telan event agar OnClickListener tetap berjalan normal
+            false
         }
 
-        // Dukungan hover untuk perangkat desktop / tablet / Chromebook dengan mouse/trackpad
         view.setOnHoverListener { v, event ->
+            val dur = if (isReducedMotionEnabled(v.context)) 0L else DURATION_MICRO
             when (event.actionMasked) {
                 MotionEvent.ACTION_HOVER_ENTER -> {
                     v.animate()
-                        .scaleX(1.03f)
-                        .scaleY(1.03f)
+                        .scaleX(1.025f)
+                        .scaleY(1.025f)
                         .translationZ(6f)
-                        .setDuration(150L)
-                        .setInterpolator(decelerate)
+                        .setDuration(dur)
+                        .setInterpolator(easeOutCinematic)
                         .start()
                 }
                 MotionEvent.ACTION_HOVER_EXIT -> {
@@ -62,8 +88,8 @@ object CinemaAnimations {
                         .scaleX(1f)
                         .scaleY(1f)
                         .translationZ(0f)
-                        .setDuration(150L)
-                        .setInterpolator(decelerate)
+                        .setDuration(dur)
+                        .setInterpolator(easeOutCinematic)
                         .start()
                 }
             }
@@ -72,46 +98,159 @@ object CinemaAnimations {
     }
 
     /**
-     * Staggered fade + slide-up ringan saat item daftar pertama kali muncul.
+     * Transisi masuk Floating Window (scale 0.94 -> 1.0 + alpha 0 -> 1 + backdrop dim).
+     */
+    fun animateFloatingWindowIn(backdrop: View?, windowCard: View) {
+        if (isReducedMotionEnabled(windowCard.context)) {
+            backdrop?.alpha = 1f
+            windowCard.alpha = 1f
+            windowCard.scaleX = 1f
+            windowCard.scaleY = 1f
+            windowCard.translationY = 0f
+            return
+        }
+
+        backdrop?.let {
+            it.alpha = 0f
+            it.animate()
+                .alpha(1f)
+                .setDuration(DURATION_FLOATING)
+                .setInterpolator(easeOutCinematic)
+                .start()
+        }
+
+        windowCard.alpha = 0f
+        windowCard.scaleX = 0.94f
+        windowCard.scaleY = 0.94f
+        windowCard.translationY = 18f
+        windowCard.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .translationY(0f)
+            .setDuration(DURATION_FLOATING)
+            .setInterpolator(easeOutCinematic)
+            .start()
+    }
+
+    /**
+     * Transisi keluar Floating Window kembali dengan halus.
+     */
+    fun animateFloatingWindowOut(backdrop: View?, windowCard: View, onEnd: () -> Unit) {
+        if (isReducedMotionEnabled(windowCard.context)) {
+            onEnd()
+            return
+        }
+
+        backdrop?.animate()
+            ?.alpha(0f)
+            ?.setDuration(DURATION_COMPONENT)
+            ?.setInterpolator(easeInCinematic)
+            ?.start()
+
+        windowCard.animate()
+            .alpha(0f)
+            .scaleX(0.95f)
+            .scaleY(0.95f)
+            .translationY(14f)
+            .setDuration(DURATION_COMPONENT)
+            .setInterpolator(easeInCinematic)
+            .withEndAction(onEnd)
+            .start()
+    }
+
+    /**
+     * Transisi pendek untuk floating navigation / dropdown panel (180-220ms).
+     */
+    fun animateDropdownIn(panel: View) {
+        panel.visibility = View.VISIBLE
+        if (isReducedMotionEnabled(panel.context)) {
+            panel.alpha = 1f
+            panel.translationY = 0f
+            return
+        }
+        panel.alpha = 0f
+        panel.translationY = -12f
+        panel.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(DURATION_COMPONENT)
+            .setInterpolator(easeOutCinematic)
+            .start()
+    }
+
+    fun animateDropdownOut(panel: View, onEnd: (() -> Unit)? = null) {
+        if (isReducedMotionEnabled(panel.context)) {
+            panel.visibility = View.GONE
+            onEnd?.invoke()
+            return
+        }
+        panel.animate()
+            .alpha(0f)
+            .translationY(-10f)
+            .setDuration(DURATION_MICRO)
+            .setInterpolator(easeInCinematic)
+            .withEndAction {
+                panel.visibility = View.GONE
+                onEnd?.invoke()
+            }
+            .start()
+    }
+
+    /**
+     * Staggered entrance ringan untuk item daftar (dibatasi maksimal 6 item awal agar scroll tetap ringan).
      */
     fun animateItemEntrance(view: View, position: Int, maxStaggerItems: Int = 6) {
-        val delay = (position.coerceAtMost(maxStaggerItems) * 35L)
+        if (isReducedMotionEnabled(view.context)) {
+            view.alpha = 1f
+            view.translationY = 0f
+            return
+        }
+        val delay = (position.coerceAtMost(maxStaggerItems) * 28L)
         view.alpha = 0f
-        view.translationY = 22f
+        view.translationY = 16f
         view.animate()
             .alpha(1f)
             .translationY(0f)
             .setStartDelay(delay)
-            .setDuration(260L)
-            .setInterpolator(decelerate)
+            .setDuration(DURATION_COMPONENT)
+            .setInterpolator(easeOutCinematic)
             .start()
     }
 
     /**
-     * Smooth reveal untuk kontainer halaman atau detail film.
+     * Smooth reveal untuk kontainer halaman.
      */
-    fun animatePageReveal(view: View, durationMs: Long = 280L) {
+    fun animatePageReveal(view: View, durationMs: Long = DURATION_PAGE) {
+        if (isReducedMotionEnabled(view.context)) {
+            view.alpha = 1f
+            view.translationY = 0f
+            return
+        }
         view.alpha = 0f
-        view.translationY = 14f
+        view.translationY = 12f
         view.animate()
             .alpha(1f)
             .translationY(0f)
             .setDuration(durationMs)
-            .setInterpolator(decelerate)
+            .setInterpolator(easeOutCinematic)
             .start()
     }
 
     /**
-     * Animasi skeleton pulse halus (opacity only) untuk loading state tanpa dependency tambahan.
-     * Menyimpan referensi animator di tag view agar selalu dapat dihentikan tanpa memory leak.
+     * Animasi skeleton loading berbasis opacity saja.
      */
     fun startSkeletonPulse(view: View) {
         stopSkeletonPulse(view)
-        val animator = ObjectAnimator.ofFloat(view, View.ALPHA, 0.35f, 0.85f).apply {
-            duration = 850L
+        if (isReducedMotionEnabled(view.context)) {
+            view.alpha = 0.65f
+            return
+        }
+        val animator = ObjectAnimator.ofFloat(view, View.ALPHA, 0.38f, 0.82f).apply {
+            duration = 900L
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
-            interpolator = decelerate
+            interpolator = easeOutCinematic
         }
         view.setTag(TAG_SKELETON_ANIMATOR, animator)
         animator.start()

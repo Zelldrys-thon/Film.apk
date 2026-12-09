@@ -40,13 +40,12 @@ class SearchViewModel : ViewModel() {
 
     private fun searchMovies(query: String, debounceMs: Long) {
         searchJob?.cancel()
+        _isSearching.value = true
+        _errorMessage.value = null
         searchJob = viewModelScope.launch {
             if (debounceMs > 0) {
                 delay(debounceMs)
             }
-
-            _isSearching.value = true
-            _errorMessage.value = null
 
             try {
                 val result = MovieRepository.searchMovies(query)

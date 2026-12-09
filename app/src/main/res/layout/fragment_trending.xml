@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
+    android:background="@drawable/bg_cinematic_screen"
     android:orientation="vertical">
 
     <!-- Top App Bar -->
@@ -48,25 +48,25 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Search Button (Pojok Kanan Atas) -->
+        <!-- Search Button (48dp touch target) -->
         <ImageButton
             android:id="@+id/btnTrendingSearch"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginEnd="8dp"
             android:background="@drawable/bg_circular_button"
             android:contentDescription="@string/nav_search"
-            android:padding="9dp"
+            android:padding="12dp"
             android:src="@drawable/ic_search" />
 
-        <!-- Settings Button (Pojok Kanan Atas) -->
+        <!-- Settings Button (48dp touch target) -->
         <ImageButton
             android:id="@+id/btnTrendingSettings"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/bg_circular_button"
             android:contentDescription="Pengaturan"
-            android:padding="9dp"
+            android:padding="12dp"
             android:src="@drawable/ic_settings" />
     </LinearLayout>
 

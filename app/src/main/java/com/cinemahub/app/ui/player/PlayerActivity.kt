@@ -1,6 +1,5 @@
 package com.cinemahub.app.ui.player
 
-import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
@@ -8,50 +7,78 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import coil.load
+import com.cinemahub.app.R
+import com.cinemahub.app.core.analytics.AnalyticsManager
+import com.cinemahub.app.core.download.VideoDownloadManager
+import com.cinemahub.app.core.player.PlaybackSessionManager
+import com.cinemahub.app.core.premium.PremiumManager
+import com.cinemahub.app.core.progress.WatchProgressManager
 import com.cinemahub.app.core.ui.CinemaAnimations
+import com.cinemahub.app.data.api.OmegaTechConfig
+import com.cinemahub.app.data.model.OmegaSubtitleItem
 import com.cinemahub.app.data.model.StreamResponse
-import com.cinemahub.app.data.model.StreamServer
 import com.cinemahub.app.data.model.SubtitleTrack
+import com.cinemahub.app.data.model.VideoQualityStream
+import com.cinemahub.app.data.repository.StreamRepository
 import com.cinemahub.app.data.repository.SubtitleRepository
 import com.cinemahub.app.databinding.ActivityPlayerBinding
+import com.cinemahub.app.ui.premium.PremiumBottomSheetFragment
 import kotlinx.coroutines.launch
 import java.io.File
 
+/**
+ * Native Media3 ExoPlayer Activity yang memutar stream MP4 langsung dari
+ * proxy.omegatech.app (via api.omegatech.app/api/movie/MovieBox-pro).
+ * Tanpa WebView embed, tanpa iklan pop-up, dengan kualitas 360p–1080p dan unduhan langsung.
+ */
 class PlayerActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_MOVIE_TITLE = "extra_movie_title"
         const val EXTRA_STREAM_RESPONSE = "extra_stream_response"
         const val EXTRA_TMDB_ID = "extra_tmdb_id"
+        const val EXTRA_DETAIL_PATH = "extra_detail_path"
+        const val EXTRA_SEASON = "extra_season"
+        const val EXTRA_EPISODE = "extra_episode"
         const val EXTRA_IMDB_ID = "extra_imdb_id"
         const val EXTRA_MOVIE_YEAR = "extra_movie_year"
         const val EXTRA_POSTER_URL = "extra_poster_url"
         const val EXTRA_BACKDROP_URL = "extra_backdrop_url"
         const val EXTRA_START_POSITION_MS = "extra_start_position_ms"
+        const val EXTRA_RESTORE_SESSION = "extra_restore_session"
     }
 
     private lateinit var binding: ActivityPlayerBinding
     private var streamResponse: StreamResponse? = null
-    private var currentServerIndex = 0
+    private var activeQuality: VideoQualityStream? = null
+    private var activePlaybackUrl: String? = null
+    private val triedUrls = mutableSetOf<String>()
+    private var hasRetriedFreshFetch: Boolean = false
+    private var isMinimizingToMiniPlayer: Boolean = false
     private var exoPlayer: ExoPlayer? = null
 
     private var movieTitle: String = "Film Bioskop"
-    private var tmdbId: String? = null
+    private var subjectId: String? = null
+    private var detailPath: String = ""
+    private var season: Int = 0
+    private var episode: Int = 0
     private var imdbId: String? = null
     private var movieYear: Int? = null
     private var posterUrl: String = ""
@@ -59,10 +86,12 @@ class PlayerActivity : AppCompatActivity() {
     private var startPositionMs: Long = 0L
     private var hasRestoredPosition: Boolean = false
 
-    private var availableSubtitles: List<SubtitleTrack> = emptyList()
-    private var selectedSubtitleTrack: SubtitleTrack? = null
-    private var currentMediaUrl: String = ""
-    private var isFetchingSubtitles: Boolean = false
+    // Subtitle state (OmegaTech utama, OpenSubtitles cadangan bila OmegaTech kosong)
+    private var omegaSubtitles: List<OmegaSubtitleItem> = emptyList()
+    private var selectedOmegaSubtitle: OmegaSubtitleItem? = null
+    private var fallbackSubtitles: List<SubtitleTrack> = emptyList()
+    private var selectedFallbackSubtitle: SubtitleTrack? = null
+    private var isFetchingFallbackSubtitles: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,14 +101,21 @@ class PlayerActivity : AppCompatActivity() {
         enableImmersiveMode()
 
         movieTitle = intent.getStringExtra(EXTRA_MOVIE_TITLE) ?: "Film Bioskop"
-        tmdbId = intent.getStringExtra(EXTRA_TMDB_ID)
+        subjectId = intent.getStringExtra(EXTRA_TMDB_ID)
+        detailPath = intent.getStringExtra(EXTRA_DETAIL_PATH) ?: ""
+        season = intent.getIntExtra(EXTRA_SEASON, 0)
+        episode = intent.getIntExtra(EXTRA_EPISODE, 0)
         imdbId = intent.getStringExtra(EXTRA_IMDB_ID)
         movieYear = if (intent.hasExtra(EXTRA_MOVIE_YEAR)) intent.getIntExtra(EXTRA_MOVIE_YEAR, 0) else null
         posterUrl = intent.getStringExtra(EXTRA_POSTER_URL) ?: ""
         backdropUrl = intent.getStringExtra(EXTRA_BACKDROP_URL) ?: ""
         startPositionMs = intent.getLongExtra(EXTRA_START_POSITION_MS, 0L)
-        if (startPositionMs == 0L && !tmdbId.isNullOrBlank()) {
-            startPositionMs = com.cinemahub.app.core.progress.WatchProgressManager.getProgress(this, tmdbId!!)?.positionMs ?: 0L
+
+        if (startPositionMs == 0L && !subjectId.isNullOrBlank()) {
+            val saved = WatchProgressManager.getProgress(this, subjectId!!)
+            if (saved != null && saved.season == season && saved.episode == episode) {
+                startPositionMs = saved.positionMs
+            }
         }
 
         streamResponse = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -89,9 +125,12 @@ class PlayerActivity : AppCompatActivity() {
             intent.getSerializableExtra(EXTRA_STREAM_RESPONSE) as? StreamResponse
         }
 
+        if (detailPath.isBlank()) {
+            detailPath = streamResponse?.detailPath.orEmpty()
+        }
+
         binding.tvPlayerTitle.text = movieTitle
 
-        // Tampilkan backdrop pada overlay loading agar area video tidak pernah kosong/hitam polos
         val previewImage = backdropUrl.ifBlank { posterUrl }
         if (previewImage.isNotBlank()) {
             binding.ivPlayerLoadingBackdrop.load(previewImage) {
@@ -99,24 +138,33 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
 
-        // Laporkan aktivitas menonton film ke Analytics & Dashboard Developer secara langsung
-        com.cinemahub.app.core.analytics.AnalyticsManager.trackWatchMovie(movieTitle, tmdbId)
+        AnalyticsManager.trackWatchMovie(movieTitle, subjectId)
 
         setupExoPlayer()
         setupListeners()
 
-        val servers = streamResponse?.servers.orEmpty()
-        if (servers.isNotEmpty()) {
-            // Hanya muat subtitle secara asinkron jika ada server native (embed sudah memiliki CC sendiri)
-            if (servers.any { it.type != "embed" }) {
-                loadSubtitlesAsync(movieTitle)
-            }
-            val firstNativeIndex = servers.indexOfFirst { it.type != "embed" }
-            val startIndex = if (firstNativeIndex >= 0) firstNativeIndex else 0
-            loadServer(startIndex)
+        val restoreSession = intent.getBooleanExtra(EXTRA_RESTORE_SESSION, false)
+        val restoredMeta = PlaybackSessionManager.getMeta()
+        if (restoreSession && PlaybackSessionManager.getPlayer() != null && restoredMeta != null) {
+            streamResponse = restoredMeta.streamResponse
+            activeQuality = restoredMeta.activeQuality
+            activePlaybackUrl = restoredMeta.activePlaybackUrl
+            omegaSubtitles = restoredMeta.streamResponse?.subtitles.orEmpty()
+            val qLabel = activeQuality?.quality ?: "MP4"
+            val sizeInfo = activeQuality?.readableSize?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+            binding.tvPlayerServerName.text = "OmegaTech MP4 • $qLabel$sizeInfo"
+            binding.btnSelectQuality.text = "$qLabel ▾"
+            hideLoadingOverlay()
+            return
+        }
+
+        val initialStream = streamResponse
+        if (initialStream != null && initialStream.hasPlayableStream()) {
+            bindStreamResponseAndPlay(initialStream)
+        } else if (!subjectId.isNullOrBlank() && detailPath.isNotBlank()) {
+            reloadStreamFromOmegaTech(forceRefresh = true)
         } else {
-            Toast.makeText(this, "Tidak ada server video yang tersedia", Toast.LENGTH_SHORT).show()
-            finish()
+            showErrorState("Sumber video tidak ditemukan untuk tayangan ini.")
         }
     }
 
@@ -167,28 +215,75 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupExoPlayer() {
-        // Optimasi LoadControl agar pemutaran awal HLS/MP4 lebih cepat tanpa mengurangi kualitas video
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                15_000, // minBufferMs
-                50_000, // maxBufferMs
-                1_500,  // bufferForPlaybackMs (mulai putar cepat)
-                2_500   // bufferForPlaybackAfterRebufferMs
-            )
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .build()
+    private fun showErrorState(message: String) {
+        hideLoadingOverlay()
+        binding.layoutPlayerError.visibility = View.VISIBLE
+        binding.tvPlayerErrorDesc.text = message
+    }
 
-        val player = ExoPlayer.Builder(this)
-            .setLoadControl(loadControl)
-            .build()
+    @OptIn(UnstableApi::class)
+    private fun setupExoPlayer() {
+        val restoreSession = intent.getBooleanExtra(EXTRA_RESTORE_SESSION, false)
+        val existingPlayer = if (restoreSession) PlaybackSessionManager.getPlayer() else null
+
+        val player = existingPlayer ?: run {
+            val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(20_000)
+                .setReadTimeoutMs(30_000)
+                .setUserAgent(OmegaTechConfig.PLAYER_USER_AGENT)
+                .setDefaultRequestProperties(
+                    mapOf(
+                        "Referer" to OmegaTechConfig.CDN_REFERER,
+                        "Origin" to OmegaTechConfig.CDN_ORIGIN,
+                        "Accept" to "*/*"
+                    )
+                )
+
+            val mediaSourceFactory = DefaultMediaSourceFactory(this)
+                .setDataSourceFactory(DefaultDataSource.Factory(this, httpDataSourceFactory))
+
+            val loadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    15_000,
+                    50_000,
+                    1_500,
+                    2_500
+                )
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build()
+
+            ExoPlayer.Builder(this)
+                .setMediaSourceFactory(mediaSourceFactory)
+                .setLoadControl(loadControl)
+                .build()
+        }
+
         binding.exoPlayerView.player = player
+        PlaybackSessionManager.attachPlayer(
+            player,
+            PlaybackSessionManager.SessionMeta(
+                movieTitle = movieTitle,
+                subjectId = subjectId,
+                detailPath = detailPath,
+                season = season,
+                episode = episode,
+                imdbId = imdbId,
+                movieYear = movieYear,
+                posterUrl = posterUrl,
+                backdropUrl = backdropUrl,
+                streamResponse = streamResponse,
+                activeQuality = activeQuality,
+                activePlaybackUrl = activePlaybackUrl
+            )
+        )
 
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
                     Player.STATE_BUFFERING -> {
-                        showLoadingOverlay("Memuat buffer stream HD...")
+                        val qLabel = activeQuality?.quality ?: "MP4"
+                        showLoadingOverlay("Memuat buffer $qLabel...")
                     }
                     Player.STATE_READY -> {
                         hideLoadingOverlay()
@@ -196,52 +291,101 @@ class PlayerActivity : AppCompatActivity() {
                     }
                     Player.STATE_ENDED -> {
                         hideLoadingOverlay()
-                        tmdbId?.let { id ->
-                            com.cinemahub.app.core.progress.WatchProgressManager.removeProgress(this@PlayerActivity, id)
+                        subjectId?.let { id ->
+                            WatchProgressManager.removeProgress(this@PlayerActivity, id)
                         }
                     }
-                    Player.STATE_IDLE -> {
-                        // Idle state
-                    }
+                    Player.STATE_IDLE -> Unit
                 }
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                hideLoadingOverlay()
-                binding.layoutPlayerError.visibility = View.VISIBLE
-                binding.tvPlayerErrorDesc.text = "Gagal memutar stream (${error.errorCodeName}). Silakan coba server cadangan."
+                if (tryNextFallbackSource()) {
+                    return
+                }
+                showErrorState(
+                    "Gagal memutar stream (${error.errorCodeName}). Ketuk Muat Ulang atau coba pilih resolusi lebih rendah."
+                )
             }
         })
-
-        // Batasi kualitas maksimal 720p untuk pengguna Gratis, tanpa batas (1080p) untuk VIP
-        val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(this)
-        val trackParams = player.trackSelectionParameters.buildUpon()
-        if (!isPrem) {
-            trackParams.setMaxVideoSize(1280, 720)
-        } else {
-            trackParams.setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
-        }
-        player.trackSelectionParameters = trackParams.build()
 
         exoPlayer = player
     }
 
-    private fun setupListeners() {
-        CinemaAnimations.attachPressEffect(binding.btnPlayerBack, 0.92f)
-        CinemaAnimations.attachPressEffect(binding.btnSwitchServer, 0.95f)
-        CinemaAnimations.attachPressEffect(binding.btnSelectQuality, 0.95f)
-        CinemaAnimations.attachPressEffect(binding.btnSelectSubtitle, 0.95f)
-
-        binding.btnPlayerBack.setOnClickListener {
-            finish()
+    /**
+     * Fallback otomatis tanpa mengganggu pengguna:
+     * 1. Coba kandidat URL lain pada kualitas aktif (misal directUrl -> streamUrl proxy)
+     * 2. Coba kualitas resolusi lebih rendah yang diizinkan (misal 720p -> 480p -> 360p)
+     * 3. Sekali muat ulang paksa ke OmegaTech API (mengatasi tanda tangan URL cache kadaluarsa)
+     */
+    private fun tryNextFallbackSource(): Boolean {
+        val currentQ = activeQuality
+        if (currentQ != null) {
+            val nextUrlSameQuality = currentQ.playbackCandidates().firstOrNull { it !in triedUrls }
+            if (nextUrlSameQuality != null) {
+                showLoadingOverlay("Mencoba jalur cadangan ${currentQ.quality}...")
+                playQualityStream(currentQ, preserveCurrentPosition = true, explicitUrl = nextUrlSameQuality)
+                return true
+            }
         }
 
-        binding.btnSwitchServer.setOnClickListener {
-            showServerSelectionDialog()
+        val response = streamResponse
+        if (response != null && response.qualities.isNotEmpty()) {
+            val isPrem = PremiumManager.isPremium(this)
+            val maxRes = if (isPrem) Int.MAX_VALUE else PremiumManager.FREE_MAX_RESOLUTION_HEIGHT
+            val allowedQualities = response.qualities
+                .sortedByDescending { it.resolution }
+                .filter { it.resolution <= maxRes }
+                .ifEmpty { listOf(response.qualities.minBy { it.resolution }) }
+
+            for (candidateQ in allowedQualities) {
+                val untriedUrl = candidateQ.playbackCandidates().firstOrNull { it !in triedUrls }
+                if (untriedUrl != null) {
+                    showLoadingOverlay("Beralih otomatis ke ${candidateQ.quality}...")
+                    playQualityStream(candidateQ, preserveCurrentPosition = true, explicitUrl = untriedUrl)
+                    return true
+                }
+            }
+        }
+
+        if (!hasRetriedFreshFetch && !subjectId.isNullOrBlank() && detailPath.isNotBlank()) {
+            hasRetriedFreshFetch = true
+            triedUrls.clear()
+            reloadStreamFromOmegaTech(forceRefresh = true)
+            return true
+        }
+
+        return false
+    }
+
+    private fun setupListeners() {
+        CinemaAnimations.attachPressEffect(binding.btnPlayerBack, 0.92f)
+        CinemaAnimations.attachPressEffect(binding.btnMinimizeToMiniPlayer, 0.92f)
+        CinemaAnimations.attachPressEffect(binding.btnSelectQuality, 0.95f)
+        CinemaAnimations.attachPressEffect(binding.btnSelectSubtitle, 0.95f)
+        CinemaAnimations.attachPressEffect(binding.btnDownloadCurrent, 0.95f)
+
+        binding.btnPlayerBack.setOnClickListener {
+            val player = exoPlayer
+            if (player != null && (player.isPlaying || player.playbackState == Player.STATE_READY)) {
+                minimizeToFloatingMiniPlayer()
+            } else {
+                finish()
+            }
+        }
+
+        binding.btnMinimizeToMiniPlayer.setOnClickListener {
+            minimizeToFloatingMiniPlayer()
         }
 
         binding.btnRetrySwitchServer.setOnClickListener {
-            showServerSelectionDialog()
+            triedUrls.clear()
+            hasRetriedFreshFetch = false
+            reloadStreamFromOmegaTech(forceRefresh = true)
+        }
+
+        binding.btnErrorLowerQuality.setOnClickListener {
+            showQualitySelectionDialog()
         }
 
         binding.btnSelectQuality.setOnClickListener {
@@ -251,509 +395,406 @@ class PlayerActivity : AppCompatActivity() {
         binding.btnSelectSubtitle.setOnClickListener {
             showSubtitleSelectionDialog()
         }
+
+        binding.btnDownloadCurrent.setOnClickListener {
+            showDownloadDialog()
+        }
+    }
+
+    private fun bindStreamResponseAndPlay(response: StreamResponse) {
+        streamResponse = response
+        omegaSubtitles = response.subtitles
+
+        // Pilih subtitle Bahasa Indonesia otomatis jika tersedia dari OmegaTech
+        if (omegaSubtitles.isNotEmpty() && selectedOmegaSubtitle == null) {
+            selectedOmegaSubtitle = omegaSubtitles.firstOrNull {
+                it.language.equals("id", true) ||
+                    it.language.equals("in", true) ||
+                    it.displayLanguage.contains("Indo", ignoreCase = true)
+            }
+            selectedOmegaSubtitle?.let {
+                binding.btnSelectSubtitle.text = "Sub: ${it.language.uppercase()}"
+            }
+        } else if (omegaSubtitles.isEmpty()) {
+            // Cadangan diam-diam ke OpenSubtitles hanya jika OmegaTech mengembalikan subtitles: []
+            loadFallbackSubtitlesAsync(movieTitle)
+        }
+
+        val isPrem = PremiumManager.isPremium(this)
+        val maxRes = if (isPrem) Int.MAX_VALUE else PremiumManager.FREE_MAX_RESOLUTION_HEIGHT
+        val preferred = response.pickPreferredQuality(maxAllowedResolution = maxRes)
+
+        if (preferred != null) {
+            triedUrls.clear()
+            playQualityStream(preferred, preserveCurrentPosition = false)
+        } else {
+            showErrorState(response.message ?: "Tidak ada stream MP4 yang tersedia.")
+        }
+    }
+
+    private fun reloadStreamFromOmegaTech(forceRefresh: Boolean) {
+        val id = subjectId.orEmpty()
+        if (id.isBlank() || detailPath.isBlank()) {
+            activeQuality?.let { playQualityStream(it, preserveCurrentPosition = true) }
+                ?: showErrorState("Informasi film tidak lengkap untuk memuat ulang stream.")
+            return
+        }
+
+        showLoadingOverlay("Menghubungkan ke OmegaTech MovieBox-pro...")
+        lifecycleScope.launch {
+            val fresh = StreamRepository.getOmegaStream(
+                title = movieTitle,
+                subjectId = id,
+                detailPath = detailPath,
+                season = season,
+                episode = episode,
+                forceRefresh = forceRefresh
+            )
+            if (fresh.hasPlayableStream()) {
+                bindStreamResponseAndPlay(fresh)
+            } else {
+                showErrorState(fresh.message ?: "Server streaming sedang sibuk atau video tidak tersedia.")
+            }
+        }
+    }
+
+    private fun playQualityStream(
+        quality: VideoQualityStream,
+        preserveCurrentPosition: Boolean,
+        explicitUrl: String? = null
+    ) {
+        val player = exoPlayer ?: return
+        activeQuality = quality
+
+        val targetUrl = explicitUrl
+            ?: quality.playbackCandidates().firstOrNull { it !in triedUrls }
+            ?: quality.playbackCandidates().firstOrNull()
+            ?: quality.streamUrl
+
+        activePlaybackUrl = targetUrl
+        triedUrls.add(targetUrl)
+
+        val sizeInfo = quality.readableSize.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+        binding.tvPlayerServerName.text = "OmegaTech MP4 • ${quality.quality}$sizeInfo"
+        binding.btnSelectQuality.text = "${quality.quality} ▾"
+        showLoadingOverlay("Memuat stream ${quality.quality} MP4...")
+
+        val mediaItemBuilder = MediaItem.Builder().setUri(Uri.parse(targetUrl))
+        attachActiveSubtitleConfig(mediaItemBuilder)
+
+        val seekPos = when {
+            preserveCurrentPosition -> player.currentPosition.coerceAtLeast(0L)
+            !hasRestoredPosition && startPositionMs > 2000L -> {
+                hasRestoredPosition = true
+                startPositionMs
+            }
+            else -> 0L
+        }
+
+        player.setMediaItem(mediaItemBuilder.build(), seekPos)
+        player.prepare()
+        player.playWhenReady = true
+
+        PlaybackSessionManager.updateMeta(
+            PlaybackSessionManager.SessionMeta(
+                movieTitle = movieTitle,
+                subjectId = subjectId,
+                detailPath = detailPath,
+                season = season,
+                episode = episode,
+                imdbId = imdbId,
+                movieYear = movieYear,
+                posterUrl = posterUrl,
+                backdropUrl = backdropUrl,
+                streamResponse = streamResponse,
+                activeQuality = quality,
+                activePlaybackUrl = targetUrl
+            )
+        )
+    }
+
+    private fun attachActiveSubtitleConfig(builder: MediaItem.Builder) {
+        val omegaSub = selectedOmegaSubtitle
+        if (omegaSub != null && omegaSub.url.isNotBlank()) {
+            val mimeType = if (omegaSub.url.contains(".vtt", ignoreCase = true)) {
+                MimeTypes.TEXT_VTT
+            } else {
+                MimeTypes.APPLICATION_SUBRIP
+            }
+            val subConfig = MediaItem.SubtitleConfiguration.Builder(Uri.parse(omegaSub.url))
+                .setMimeType(mimeType)
+                .setLanguage(omegaSub.language)
+                .setLabel(omegaSub.displayLanguage)
+                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                .build()
+            builder.setSubtitleConfigurations(listOf(subConfig))
+            return
+        }
+
+        val fallbackTrack = selectedFallbackSubtitle
+        if (fallbackTrack != null) {
+            val subFile = File(cacheDir, "subtitles/sub_${fallbackTrack.id}_${fallbackTrack.language}.${fallbackTrack.format}")
+            if (subFile.exists() && subFile.length() > 30) {
+                val mimeType = if (fallbackTrack.format == "vtt") MimeTypes.TEXT_VTT else MimeTypes.APPLICATION_SUBRIP
+                val subConfig = MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(subFile))
+                    .setMimeType(mimeType)
+                    .setLanguage(fallbackTrack.language)
+                    .setLabel(fallbackTrack.displayLanguage)
+                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                    .build()
+                builder.setSubtitleConfigurations(listOf(subConfig))
+            }
+        }
     }
 
     private fun showQualitySelectionDialog() {
-        val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(this)
-        val qualities = listOf(
-            "Auto (Menyesuaikan Koneksi)" to -1,
-            "1080p Full HD (Ketajaman Maksimal)" to 1080,
-            "720p HD (Standar)" to 720,
-            "480p SD (Hemat Kuota)" to 480,
-            "360p (Sangat Hemat)" to 360
-        )
+        val qualities = streamResponse?.qualities.orEmpty()
+        if (qualities.isEmpty()) {
+            Toast.makeText(this, "Daftar kualitas belum tersedia", Toast.LENGTH_SHORT).show()
+            return
+        }
 
-        val options = qualities.map { (label, height) ->
-            if (height == 1080) {
+        val isPrem = PremiumManager.isPremium(this)
+        val options = qualities.map { q ->
+            val currentMark = if (q.resolution == activeQuality?.resolution && q.quality == activeQuality?.quality) " ✓" else ""
+            val label = "${q.displayLabel()}$currentMark"
+            if (q.resolution >= 1080) {
                 if (isPrem) "⭐ $label" else "🔒 $label [VIP]"
             } else {
                 label
             }
         }.toTypedArray()
 
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Pilih Kualitas Video")
+        AlertDialog.Builder(this)
+            .setTitle("Pilih Kualitas Video (OmegaTech MP4)")
             .setItems(options) { _, which ->
-                val (chosenLabel, targetHeight) = qualities[which]
-
-                if (targetHeight == 1080 && !isPrem) {
-                    androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle("👑 Kualitas 1080p Full HD")
-                        .setMessage("Kualitas 1080p Full HD adalah fitur eksklusif CinemaHub VIP.\n\nNikmati ketajaman gambar sinematik tanpa batas seumur hidup hanya Rp 10.000!")
+                val chosen = qualities[which]
+                if (chosen.resolution >= 1080 && !isPrem) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Kualitas 1080p Full HD")
+                        .setMessage("Resolusi 1080p Full HD (${chosen.readableSize.ifBlank { "Full HD" }}) adalah fitur eksklusif CinemaHub VIP.\n\nTersedia paket 1 Bulan, 12 Bulan, hingga Selamanya mulai Rp 5.000.")
                         .setPositiveButton("Upgrade VIP") { _, _ ->
-                            com.cinemahub.app.ui.premium.PremiumBottomSheetFragment.newInstance {
-                                applyResolution(1080, "1080p FHD")
-                            }.show(supportFragmentManager, com.cinemahub.app.ui.premium.PremiumBottomSheetFragment.TAG)
+                            PremiumBottomSheetFragment.newInstance {
+                                triedUrls.clear()
+                                hasRetriedFreshFetch = false
+                                playQualityStream(chosen, preserveCurrentPosition = true)
+                            }.show(supportFragmentManager, PremiumBottomSheetFragment.TAG)
                         }
                         .setNegativeButton("Tetap 720p", null)
                         .show()
                     return@setItems
                 }
 
-                applyResolution(targetHeight, if (targetHeight == -1) "Auto" else "${targetHeight}p")
+                triedUrls.clear()
+                hasRetriedFreshFetch = false
+                playQualityStream(chosen, preserveCurrentPosition = true)
+                Toast.makeText(this, "Beralih ke kualitas ${chosen.quality}", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Batal", null)
             .show()
     }
 
-    private fun applyResolution(targetHeight: Int, displayLabel: String) {
-        binding.btnSelectQuality.text = "Kualitas: $displayLabel ▾"
-        val player = exoPlayer ?: return
-        val builder = player.trackSelectionParameters.buildUpon()
-
-        if (targetHeight == -1) {
-            builder.clearVideoSizeConstraints()
-            val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(this)
-            if (!isPrem) {
-                builder.setMaxVideoSize(1280, 720)
-            }
-        } else {
-            builder.setMaxVideoSize(Int.MAX_VALUE, targetHeight)
-            builder.setMinVideoSize(0, (targetHeight * 0.75).toInt())
-        }
-        player.trackSelectionParameters = builder.build()
-        Toast.makeText(this, "Resolusi video diatur ke: $displayLabel", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun loadServer(index: Int) {
-        val servers = streamResponse?.servers.orEmpty()
-        if (index in servers.indices) {
-            currentServerIndex = index
-            val server = servers[index]
-
-            binding.tvPlayerServerName.text = "Memutar: ${server.name}"
-            binding.layoutPlayerError.visibility = View.GONE
-
-            if (server.type == "embed") {
-                // Gunakan WebView fallback jika server bertipe embed web
-                exoPlayer?.pause()
-                binding.exoPlayerView.visibility = View.GONE
-                binding.wvPlayer.visibility = View.VISIBLE
-                loadWebViewEmbed(server.url)
-            } else {
-                // Native ExoPlayer (HLS / MP4) - 100% Ad-Free, Zero Popups
-                binding.wvPlayer.visibility = View.GONE
-                binding.wvPlayer.stopLoading()
-                binding.exoPlayerView.visibility = View.VISIBLE
-
-                playMediaUrl(server.url)
-            }
-        }
-    }
-
-    private fun playMediaUrl(url: String) {
-        val player = exoPlayer ?: return
-        currentMediaUrl = url
-        showLoadingOverlay("Menghubungkan ke stream native HD...")
-
-        val uri = Uri.parse(url)
-        val mediaItemBuilder = MediaItem.Builder().setUri(uri)
-
-        // Lampirkan subtitle jika pengguna sudah memilih track subtitle yang tervalidasi
-        selectedSubtitleTrack?.let { track ->
-            val subFile = File(cacheDir, "subtitles/sub_${track.id}_${track.language}.${track.format}")
-            if (subFile.exists() && subFile.length() > 30) {
-                val mimeType = if (track.format == "vtt") MimeTypes.TEXT_VTT else MimeTypes.APPLICATION_SUBRIP
-                val subConfig = MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(subFile))
-                    .setMimeType(mimeType)
-                    .setLanguage(track.language)
-                    .setLabel(track.displayLanguage)
-                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                    .build()
-                mediaItemBuilder.setSubtitleConfigurations(listOf(subConfig))
-            }
-        }
-
-        val initialPosition = if (!hasRestoredPosition && startPositionMs > 2000L) {
-            hasRestoredPosition = true
-            startPositionMs
-        } else {
-            player.currentPosition.coerceAtLeast(0L)
-        }
-
-        player.setMediaItem(mediaItemBuilder.build(), initialPosition)
-        player.prepare()
-        player.playWhenReady = true
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun loadWebViewEmbed(url: String) {
-        val webView = binding.wvPlayer
-        val settings = webView.settings
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.mediaPlaybackRequiresUserGesture = false
-        settings.javaScriptCanOpenWindowsAutomatically = false
-        settings.setSupportMultipleWindows(false)
-        settings.useWideViewPort = true
-        settings.loadWithOverviewMode = true
-
-        var customView: View? = null
-        var customViewCallback: android.webkit.WebChromeClient.CustomViewCallback? = null
-
-        webView.webChromeClient = object : android.webkit.WebChromeClient() {
-            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                if (customView != null) {
-                    onHideCustomView()
-                    return
+    private fun showDownloadDialog() {
+        if (!PremiumManager.isPremium(this)) {
+            exoPlayer?.pause()
+            AlertDialog.Builder(this)
+                .setTitle("Fitur Unduh Eksklusif VIP")
+                .setMessage("Unduh video MP4 untuk ditonton offline khusus untuk member CinemaHub VIP.\n\nTersedia pilihan paket 1 Bulan, 12 Bulan, hingga Selamanya mulai Rp 5.000.")
+                .setPositiveButton("Upgrade VIP") { _, _ ->
+                    PremiumBottomSheetFragment.newInstance {
+                        showDownloadDialog()
+                    }.show(supportFragmentManager, PremiumBottomSheetFragment.TAG)
                 }
-                customView = view
-                customViewCallback = callback
-                binding.layoutPlayerToolbar.visibility = View.GONE
-                (window.decorView as android.widget.FrameLayout).addView(
-                    customView,
-                    android.widget.FrameLayout.LayoutParams(
-                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                )
-            }
-
-            override fun onHideCustomView() {
-                if (customView == null) return
-                binding.layoutPlayerToolbar.visibility = View.VISIBLE
-                (window.decorView as android.widget.FrameLayout).removeView(customView)
-                customView = null
-                customViewCallback?.onCustomViewHidden()
-            }
-
-            override fun onCreateWindow(
-                view: WebView?,
-                isDialog: Boolean,
-                isUserGesture: Boolean,
-                resultMsg: android.os.Message?
-            ): Boolean {
-                return false // Blokir pembuatan popup window baru
-            }
-        }
-
-        val targetUri = Uri.parse(url)
-        val allowedHost = targetUri.host?.lowercase() ?: ""
-
-        webView.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                super.onPageStarted(view, url, favicon)
-                // Injeksi awal untuk membendung window.open sebelum script halaman dieksekusi
-                view?.evaluateJavascript(
-                    """
-                    (function() {
-                        window.open = function() { return null; };
-                        try { Object.freeze(window.open); } catch(e) {}
-                    })();
-                    """.trimIndent(),
-                    null
-                )
-            }
-
-            override fun onPageFinished(view: WebView?, finishedUrl: String?) {
-                super.onPageFinished(view, finishedUrl)
-                hideLoadingOverlay()
-
-                // Pembersihan iklan ringan terbatas 3 pass (tanpa setInterval permanen yang memicu lag DOM)
-                view?.evaluateJavascript(
-                    """
-                    (function() {
-                        window.open = function() { return null; };
-                        var removeAds = function() {
-                            var selectors = 'a[href*="shopee"], a[href*="lazada"], a[href*="tokopedia"], a[href*="affiliate"], [id*="pop"], [class*="pop"], [id*="banner"], [class*="banner"]';
-                            var ads = document.querySelectorAll(selectors);
-                            ads.forEach(function(el) { el.remove(); });
-                        };
-                        removeAds();
-                        setTimeout(removeAds, 800);
-                        setTimeout(removeAds, 2200);
-                    })();
-                    """.trimIndent(),
-                    null
-                )
-            }
-
-            private fun handleUrlOverride(uri: Uri, isMainFrame: Boolean): Boolean {
-                val scheme = uri.scheme?.lowercase() ?: ""
-                val host = uri.host?.lowercase() ?: ""
-                val urlString = uri.toString().lowercase()
-
-                // 1. Blokir semua skema non-http/https (intent://, market://, shopee://, dll)
-                if (scheme != "http" && scheme != "https") {
-                    return true // Telan dan abaikan redirect intent ilegal
-                }
-
-                // 2. Blokir domain iklan, popunder, e-commerce hijacking (Shopee, Lazada, dll)
-                val blockedAdKeywords = listOf(
-                    "shopee", "shp.ee", "lazada", "tokopedia", "blibli", "affiliate", "involve",
-                    "pyppo", "adclick", "popads", "bet", "slot", "judi", "casino",
-                    "tracker", "analytics", "doubleclick", "syndication", "direct-link",
-                    "onclick", "onclickads", "propellerads", "adsterra", "criteo", "adnxs",
-                    "shopeemobile", "s.shopee"
-                )
-
-                if (blockedAdKeywords.any { host.contains(it) || urlString.contains(it) }) {
-                    return true // Blokir navigasi iklan atau Shopee redirect
-                }
-
-                // 3. Strict Host-Locking: Jika navigasi mencoba keluar dari host film
-                if (isMainFrame && allowedHost.isNotEmpty()) {
-                    val isHostAllowed = host == allowedHost || host.endsWith(".$allowedHost")
-                    if (!isHostAllowed) {
-                        return true // Tolak redirect ke luar host film (mencegah layar dibajak Shopee)
-                    }
-                }
-
-                return false // Izinkan player memuat video
-            }
-
-            @Deprecated("Deprecated in Java")
-            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                if (url == null) return false
-                return handleUrlOverride(Uri.parse(url), isMainFrame = true)
-            }
-
-            override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: android.webkit.WebResourceRequest?
-            ): Boolean {
-                val uri = request?.url ?: return false
-                val isMainFrame = request.isForMainFrame
-                return handleUrlOverride(uri, isMainFrame)
-            }
-
-            override fun shouldInterceptRequest(
-                view: WebView?,
-                request: android.webkit.WebResourceRequest?
-            ): android.webkit.WebResourceResponse? {
-                val uri = request?.url ?: return null
-                val host = uri.host?.lowercase() ?: ""
-                val urlString = uri.toString().lowercase()
-
-                val blockedAdKeywords = listOf(
-                    "shopee", "shp.ee", "lazada", "tokopedia", "affiliate", "involve",
-                    "pyppo", "adclick", "popads", "bet", "slot", "judi", "casino",
-                    "propellerads", "adsterra", "doubleclick", "adnxs"
-                )
-
-                if (blockedAdKeywords.any { host.contains(it) || urlString.contains(it) }) {
-                    // Kembalikan response kosong agar script iklan tidak pernah diunduh
-                    return android.webkit.WebResourceResponse(
-                        "text/plain",
-                        "utf-8",
-                        java.io.ByteArrayInputStream(ByteArray(0))
-                    )
-                }
-
-                return super.shouldInterceptRequest(view, request)
-            }
-
-            override fun onReceivedError(
-                view: WebView?,
-                errorCode: Int,
-                description: String?,
-                failingUrl: String?
-            ) {
-                // Abaikan error skema eksternal atau URL iklan yang dicegat
-                if (failingUrl?.startsWith("intent:") == true || errorCode == ERROR_UNSUPPORTED_SCHEME) {
-                    return
-                }
-                super.onReceivedError(view, errorCode, description, failingUrl)
-            }
-        }
-        val serverLabel = streamResponse?.servers?.getOrNull(currentServerIndex)?.name ?: "Server Video"
-        showLoadingOverlay("Menghubungkan ke $serverLabel...")
-        webView.loadUrl(url)
-    }
-
-    private fun showServerSelectionDialog() {
-        val servers = streamResponse?.servers.orEmpty()
-        if (servers.isEmpty()) return
-
-        val serverNames = servers.map { it.name }.toTypedArray()
-
-        AlertDialog.Builder(this)
-            .setTitle("Pilih Server Streaming")
-            .setSingleChoiceItems(serverNames, currentServerIndex) { dialog, which ->
-                loadServer(which)
-                dialog.dismiss()
-            }
-            .setNegativeButton("Tutup", null)
-            .show()
-    }
-
-    private fun loadSubtitlesAsync(title: String) {
-        val targetTmdbId = tmdbId ?: ""
-        if (targetTmdbId.isBlank() && imdbId.isNullOrBlank()) {
+                .setNegativeButton("Nanti", null)
+                .show()
             return
         }
 
-        isFetchingSubtitles = true
+        val qualities = streamResponse?.qualities.orEmpty()
+        if (qualities.isEmpty()) {
+            Toast.makeText(this, "Tautan unduhan tidak tersedia", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val options = qualities.map { q -> "⬇ ${q.displayLabel()}" }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Unduh Video MP4 (VIP)")
+            .setItems(options) { _, which ->
+                val chosen = qualities[which]
+                val res = VideoDownloadManager.enqueueDownload(
+                    context = this,
+                    title = movieTitle,
+                    qualityStream = chosen,
+                    season = season,
+                    episode = episode
+                )
+                Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun loadFallbackSubtitlesAsync(title: String) {
+        if (imdbId.isNullOrBlank() && title.isBlank()) return
+        isFetchingFallbackSubtitles = true
         lifecycleScope.launch {
             try {
-                availableSubtitles = SubtitleRepository.getSubtitles(
-                    tmdbId = targetTmdbId,
+                fallbackSubtitles = SubtitleRepository.getSubtitles(
+                    tmdbId = "",
                     imdbId = imdbId,
                     title = title,
                     year = movieYear
                 )
             } catch (_: Exception) {
-                availableSubtitles = emptyList()
+                fallbackSubtitles = emptyList()
             } finally {
-                isFetchingSubtitles = false
+                isFetchingFallbackSubtitles = false
             }
         }
     }
 
     private fun showSubtitleSelectionDialog() {
-        val servers = streamResponse?.servers.orEmpty()
-        val currentServer = servers.getOrNull(currentServerIndex)
+        if (omegaSubtitles.isNotEmpty()) {
+            val options = mutableListOf("Matikan Subtitle (Off)")
+            options.addAll(omegaSubtitles.map { it.displayLanguage })
 
-        if (currentServer?.type == "embed") {
+            val checked = if (selectedOmegaSubtitle == null) {
+                0
+            } else {
+                val idx = omegaSubtitles.indexOfFirst { it.id == selectedOmegaSubtitle?.id }
+                if (idx >= 0) idx + 1 else 0
+            }
+
             AlertDialog.Builder(this)
-                .setTitle("Subtitle Web Embed")
-                .setMessage("Server saat ini memutar video melalui web embed. Anda dapat mengaktifkan dan memilih subtitle secara langsung melalui tombol [CC] di dalam player video.")
-                .setPositiveButton("Mengerti", null)
+                .setTitle("Pilih Subtitle")
+                .setSingleChoiceItems(options.toTypedArray(), checked) { dialog, which ->
+                    dialog.dismiss()
+                    if (which == 0) {
+                        selectedOmegaSubtitle = null
+                        selectedFallbackSubtitle = null
+                        binding.btnSelectSubtitle.text = "Subtitle ▾"
+                        activeQuality?.let { playQualityStream(it, preserveCurrentPosition = true, explicitUrl = activePlaybackUrl) }
+                        Toast.makeText(this, "Subtitle dinonaktifkan", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val picked = omegaSubtitles[which - 1]
+                        selectedOmegaSubtitle = picked
+                        selectedFallbackSubtitle = null
+                        binding.btnSelectSubtitle.text = "Sub: ${picked.language.uppercase()}"
+                        activeQuality?.let { playQualityStream(it, preserveCurrentPosition = true, explicitUrl = activePlaybackUrl) }
+                        Toast.makeText(this, "Subtitle aktif: ${picked.displayLanguage}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("Batal", null)
                 .show()
             return
         }
 
-        if (isFetchingSubtitles) {
-            Toast.makeText(this, "Sedang mencari subtitle film...", Toast.LENGTH_SHORT).show()
+        // Fallback OpenSubtitles jika OmegaTech subtitles: []
+        if (isFetchingFallbackSubtitles) {
+            Toast.makeText(this, "Sedang mencari subtitle...", Toast.LENGTH_SHORT).show()
             return
         }
 
-        if (availableSubtitles.isEmpty()) {
-            Toast.makeText(this, "Subtitle tidak tersedia untuk film ini", Toast.LENGTH_SHORT).show()
+        if (fallbackSubtitles.isEmpty()) {
+            Toast.makeText(this, "Subtitle tidak tersedia untuk tayangan ini", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val options = mutableListOf<String>()
-        options.add("Matikan Subtitle (Off)")
-        options.addAll(availableSubtitles.map { it.displayLanguage })
-
-        val checkedItem = if (selectedSubtitleTrack == null) {
+        val options = mutableListOf("Matikan Subtitle (Off)")
+        options.addAll(fallbackSubtitles.map { it.displayLanguage })
+        val checked = if (selectedFallbackSubtitle == null) {
             0
         } else {
-            val idx = availableSubtitles.indexOfFirst { it.id == selectedSubtitleTrack?.id }
+            val idx = fallbackSubtitles.indexOfFirst { it.id == selectedFallbackSubtitle?.id }
             if (idx >= 0) idx + 1 else 0
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Pilih Subtitle Film")
-            .setSingleChoiceItems(options.toTypedArray(), checkedItem) { dialog, which ->
+            .setTitle("Pilih Subtitle (Cadangan)")
+            .setSingleChoiceItems(options.toTypedArray(), checked) { dialog, which ->
                 dialog.dismiss()
                 if (which == 0) {
-                    disableSubtitle()
+                    selectedFallbackSubtitle = null
+                    binding.btnSelectSubtitle.text = "Subtitle ▾"
+                    activeQuality?.let { playQualityStream(it, preserveCurrentPosition = true, explicitUrl = activePlaybackUrl) }
                 } else {
-                    val track = availableSubtitles[which - 1]
-                    applySubtitleTrack(track)
+                    applyFallbackSubtitleTrack(fallbackSubtitles[which - 1])
                 }
             }
             .setNegativeButton("Batal", null)
             .show()
     }
 
-    private fun applySubtitleTrack(track: SubtitleTrack) {
-        val player = exoPlayer ?: return
-        if (currentMediaUrl.isBlank()) return
-
+    private fun applyFallbackSubtitleTrack(track: SubtitleTrack) {
         Toast.makeText(this, "Memuat subtitle ${track.displayLanguage}...", Toast.LENGTH_SHORT).show()
-
         lifecycleScope.launch {
             val subFile = SubtitleRepository.downloadAndValidateSubtitle(this@PlayerActivity, track)
             if (subFile == null || !subFile.exists() || subFile.length() < 30) {
-                // Respons API salah, kosong, HTML, atau raw JSON -> Jangan rusak pemutaran film!
-                Toast.makeText(
-                    this@PlayerActivity,
-                    "Subtitle tidak tersedia atau format tidak valid.",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Toast.makeText(this@PlayerActivity, "Subtitle tidak tersedia atau format tidak valid.", Toast.LENGTH_SHORT).show()
                 return@launch
             }
-
-            selectedSubtitleTrack = track
+            selectedOmegaSubtitle = null
+            selectedFallbackSubtitle = track
             binding.btnSelectSubtitle.text = "Sub: ${track.language.uppercase()}"
-
-            // Terapkan ke ExoPlayer dengan mempertahankan posisi pemutaran saat ini
-            val currentPos = player.currentPosition
-            val playWhenReady = player.playWhenReady
-
-            val mimeType = if (track.format == "vtt") MimeTypes.TEXT_VTT else MimeTypes.APPLICATION_SUBRIP
-            val subConfig = MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(subFile))
-                .setMimeType(mimeType)
-                .setLanguage(track.language)
-                .setLabel(track.displayLanguage)
-                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                .build()
-
-            val mediaItem = MediaItem.Builder()
-                .setUri(Uri.parse(currentMediaUrl))
-                .setSubtitleConfigurations(listOf(subConfig))
-                .build()
-
-            player.setMediaItem(mediaItem, currentPos)
-            player.playWhenReady = playWhenReady
+            activeQuality?.let { playQualityStream(it, preserveCurrentPosition = true, explicitUrl = activePlaybackUrl) }
             Toast.makeText(this@PlayerActivity, "Subtitle aktif: ${track.displayLanguage}", Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun disableSubtitle() {
-        val player = exoPlayer ?: return
-        if (currentMediaUrl.isBlank()) return
-
-        selectedSubtitleTrack = null
-        binding.btnSelectSubtitle.text = "Subtitle ▾"
-
-        val currentPos = player.currentPosition
-        val playWhenReady = player.playWhenReady
-
-        val mediaItem = MediaItem.Builder()
-            .setUri(Uri.parse(currentMediaUrl))
-            .build()
-
-        player.setMediaItem(mediaItem, currentPos)
-        player.playWhenReady = playWhenReady
-        Toast.makeText(this, "Subtitle dinonaktifkan", Toast.LENGTH_SHORT).show()
-    }
-
     private fun savePlaybackProgress() {
         val player = exoPlayer ?: return
-        val id = tmdbId ?: return
+        val id = subjectId ?: return
         val pos = player.currentPosition
         val dur = player.duration
 
         if (dur > 0) {
             val percent = (pos * 100 / dur).toInt()
-            if (percent >= 90) {
-                com.cinemahub.app.core.progress.WatchProgressManager.removeProgress(this, id)
+            if (percent >= 92) {
+                WatchProgressManager.removeProgress(this, id)
             } else if (pos >= 3000) {
-                com.cinemahub.app.core.progress.WatchProgressManager.saveProgress(
+                WatchProgressManager.saveProgress(
                     context = this,
                     movieId = id,
                     title = movieTitle,
                     posterUrl = posterUrl,
                     backdropUrl = backdropUrl,
                     positionMs = pos,
-                    durationMs = dur
+                    durationMs = dur,
+                    detailPath = detailPath,
+                    season = season,
+                    episode = episode
                 )
             }
         }
     }
 
+    private fun minimizeToFloatingMiniPlayer() {
+        savePlaybackProgress()
+        isMinimizingToMiniPlayer = true
+        binding.exoPlayerView.player = null
+        PlaybackSessionManager.minimize()
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(R.anim.fragment_enter, R.anim.fragment_exit)
+    }
+
     override fun onPause() {
         super.onPause()
         savePlaybackProgress()
-        exoPlayer?.pause()
+        if (!isMinimizingToMiniPlayer) {
+            exoPlayer?.pause()
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         binding.layoutPlayerLoading.animate().cancel()
         savePlaybackProgress()
-        exoPlayer?.release()
-        exoPlayer = null
-        binding.wvPlayer.apply {
-            stopLoading()
-            loadUrl("about:blank")
-            clearHistory()
-            removeAllViews()
-            destroy()
+        binding.exoPlayerView.player = null
+        if (!isMinimizingToMiniPlayer) {
+            PlaybackSessionManager.releaseSession()
         }
+        exoPlayer = null
     }
 }

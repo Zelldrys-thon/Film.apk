@@ -120,6 +120,8 @@ class SearchFragment : Fragment() {
     private fun openDetail(movie: Movie) {
         val intent = Intent(requireContext(), MovieDetailActivity::class.java).apply {
             putExtra(MovieDetailActivity.EXTRA_MOVIE_ID, movie.id)
+            putExtra(MovieDetailActivity.EXTRA_DETAIL_PATH, movie.detailPath)
+            putExtra(MovieDetailActivity.EXTRA_MOVIE_TITLE, movie.title)
         }
         startActivity(intent)
     }

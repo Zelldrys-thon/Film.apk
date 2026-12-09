@@ -22,19 +22,18 @@ class DetailViewModel : ViewModel() {
     private val _errorMessage = MutableLiveData<String?>()
     val errorMessage: LiveData<String?> = _errorMessage
 
-    fun loadMovie(id: String) {
+    fun loadMovie(id: String, detailPath: String? = null, titleHint: String? = null) {
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
 
-            val result = MovieRepository.getMovieDetails(id)
+            val result = MovieRepository.getMovieDetails(id, detailPath, titleHint)
             if (result.isSuccess) {
                 val movie = result.getOrNull()
                 _movieDetail.value = movie
                 _isLoading.value = false
 
-                // Muat film serupa berbasis TMDB & metadata relevan
-                val similarResult = MovieRepository.getSimilarMovies(id, movie)
+                val similarResult = MovieRepository.getSimilarMovies(movie?.id ?: id, movie)
                 _similarMovies.value = similarResult.getOrDefault(emptyList())
             } else {
                 _isLoading.value = false

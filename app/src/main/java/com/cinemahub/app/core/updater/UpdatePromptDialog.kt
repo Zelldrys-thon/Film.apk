@@ -20,7 +20,6 @@ object UpdatePromptDialog {
     fun show(
         activity: Activity,
         updateInfo: AppUpdateInfo,
-        token: String,
         updateManager: AppUpdateManager,
         coroutineScope: CoroutineScope
     ) {
@@ -42,12 +41,7 @@ object UpdatePromptDialog {
         binding.tvUpdateVersionComparison.text = "v${updateInfo.currentVersion} → v${updateInfo.newVersion} ($sizeMb)"
         binding.tvReleaseNotes.text = updateInfo.releaseNotes.trim()
 
-        if (updateInfo.isPrivateRepo) {
-            binding.tvPrivateRepoNotice.visibility = View.VISIBLE
-            binding.tvPrivateRepoNotice.text = "🔒 Repositori Privat: Terautentikasi aman via GitHub PAT."
-        } else {
-            binding.tvPrivateRepoNotice.visibility = View.GONE
-        }
+        binding.tvPrivateRepoNotice.visibility = View.GONE
 
         var downloadJob: Job? = null
 
@@ -64,8 +58,7 @@ object UpdatePromptDialog {
             downloadJob = coroutineScope.launch {
                 try {
                     val downloadedFile = updateManager.downloadApk(
-                        updateInfo = updateInfo,
-                        token = token
+                        updateInfo = updateInfo
                     ) { bytesRead, totalBytes, percent ->
                         val readMb = bytesRead / (1024.0 * 1024.0)
                         val totalMb = if (totalBytes > 0) totalBytes / (1024.0 * 1024.0) else 0.0

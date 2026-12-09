@@ -73,7 +73,7 @@ class MovieSearchAdapter(
             binding.tvSearchOverview.text = movie.overview
 
             binding.ivSearchPoster.load(movie.posterUrl) {
-                crossfade(true)
+                crossfade(200)
                 placeholder(R.drawable.placeholder_poster)
                 error(R.drawable.placeholder_poster)
             }

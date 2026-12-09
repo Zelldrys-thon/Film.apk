@@ -3,162 +3,198 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Developer Login | CinemaHub Analytics</title>
+  <title>Developer Login — CinemaHub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --bg-canvas: #090b0f;
+      --bg-surface: #11141b;
+      --bg-input: #0c0f15;
+      --border-subtle: #1f2532;
+      --border-focus: #d4a13e;
+      --text-primary: #f3f4f6;
+      --text-secondary: #8b93a1;
+      --text-muted: #5d6574;
+      --accent: #d4a13e;
+      --accent-hover: #e2b254;
+      --accent-ink: #0a0b0e;
+      --danger-bg: rgba(220, 38, 38, 0.1);
+      --danger-border: rgba(220, 38, 38, 0.32);
+      --danger-text: #fca5a5;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
+
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: radial-gradient(circle at 50% 20%, #171d2b 0%, #0a0d14 100%);
-      color: #e2e8f0;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 24px;
+      -webkit-font-smoothing: antialiased;
     }
-    .login-card {
-      background: rgba(22, 28, 42, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(16px);
-      border-radius: 20px;
-      padding: 40px;
+
+    .login-shell {
       width: 100%;
-      max-width: 420px;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 30px rgba(59, 130, 246, 0.1);
+      max-width: 400px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 36px 32px;
     }
-    .header {
-      text-align: center;
-      margin-bottom: 32px;
-    }
-    .badge {
-      display: inline-flex;
+
+    .brand-row {
+      display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      background: rgba(59, 130, 246, 0.12);
-      border: 1px solid rgba(59, 130, 246, 0.25);
-      border-radius: 9999px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #60a5fa;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 24px;
     }
-    .badge-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #60a5fa;
-      box-shadow: 0 0 8px #60a5fa;
-    }
-    h1 {
-      font-size: 24px;
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
       font-weight: 700;
-      color: #ffffff;
-      margin-bottom: 8px;
-    }
-    p.subtitle {
       font-size: 14px;
-      color: #94a3b8;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 13.5px;
+      color: var(--text-secondary);
       line-height: 1.5;
+      margin-bottom: 28px;
     }
+
     .form-group {
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
+
     label {
       display: block;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 500;
-      color: #cbd5e1;
+      color: var(--text-secondary);
       margin-bottom: 8px;
     }
+
     input[type="password"] {
       width: 100%;
-      padding: 12px 16px;
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 12px;
-      color: #ffffff;
+      height: 44px;
+      padding: 0 14px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: inherit;
       font-size: 14px;
       outline: none;
-      transition: all 0.2s ease;
+      transition: border-color 0.15s ease;
     }
+
     input[type="password"]:focus {
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+      border-color: var(--border-focus);
     }
+
     .btn-submit {
       width: 100%;
-      padding: 13px;
-      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      height: 44px;
+      background-color: var(--accent);
       border: none;
-      border-radius: 12px;
-      color: #ffffff;
+      border-radius: 8px;
+      color: var(--accent-ink);
+      font-family: inherit;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
-      transition: all 0.2s ease;
+      transition: background-color 0.15s ease;
     }
+
     .btn-submit:hover {
-      background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
+      background-color: var(--accent-hover);
     }
-    .btn-submit:active {
-      transform: translateY(0);
+
+    .btn-submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
+
     .alert-error {
       display: none;
-      padding: 12px 14px;
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      border-radius: 10px;
+      padding: 11px 13px;
+      background-color: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      border-radius: 8px;
       font-size: 13px;
-      color: #fca5a5;
-      margin-bottom: 20px;
-    }
-    .privacy-notice {
-      margin-top: 24px;
-      text-align: center;
-      font-size: 12px;
-      color: #64748b;
+      color: var(--danger-text);
+      margin-bottom: 18px;
       line-height: 1.4;
+    }
+
+    .footnote {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
     }
   </style>
 </head>
 <body>
-  <div class="login-card">
-    <div class="header">
-      <div class="badge">
-        <span class="badge-dot"></span>
-        <span>Developer Access</span>
-      </div>
-      <h1>CinemaHub Dashboard</h1>
-      <p class="subtitle">Autentikasi aman untuk memantau performa, user metrics, dan error aplikasi.</p>
+  <main class="login-shell">
+    <div class="brand-row">
+      <div class="brand-mark">C</div>
+      <span class="brand-name">CinemaHub Console</span>
     </div>
 
-    <div id="alertBox" class="alert-error"></div>
+    <h1>Masuk Developer</h1>
+    <p class="subtitle">Akses panel telemetri aplikasi, statistik penayangan, dan manajemen lisensi VIP.</p>
+
+    <div id="alertBox" class="alert-error" role="alert"></div>
 
     <form id="loginForm">
       <div class="form-group">
         <label for="password">Password Developer</label>
-        <input type="password" id="password" placeholder="Masukkan password developer" required autofocus>
+        <input type="password" id="password" placeholder="Masukkan password" autocomplete="current-password" required autofocus>
       </div>
 
-      <button type="submit" class="btn-submit" id="btnSubmit">Masuk ke Dashboard</button>
+      <button type="submit" class="btn-submit" id="btnSubmit">Masuk</button>
     </form>
 
-    <div class="privacy-notice">
-      🔒 Dilindungi proteksi anti brute-force. Data analitik sepenuhnya anonim dan bebas dari identitas pribadi.
-    </div>
-  </div>
+    <p class="footnote">
+      Sesi dilindungi pembatasan percobaan login. Seluruh data telemetri bersifat anonim.
+    </p>
+  </main>
 
   <script>
     const form = document.getElementById('loginForm');
@@ -181,7 +217,6 @@
 
         const data = await res.json();
         if (data.success && data.token) {
-          // Simpan token di localStorage dan cookie
           localStorage.setItem('dev_token', data.token);
           document.cookie = `dev_token=${data.token}; path=/; max-age=86400; SameSite=Lax`;
           window.location.href = '/developer?token=' + data.token;
@@ -194,7 +229,7 @@
         alertBox.style.display = 'block';
       } finally {
         btnSubmit.disabled = false;
-        btnSubmit.textContent = 'Masuk ke Dashboard';
+        btnSubmit.textContent = 'Masuk';
       }
     });
   </script>

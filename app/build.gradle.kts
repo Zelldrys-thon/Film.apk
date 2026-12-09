@@ -19,10 +19,20 @@ android {
             localProperties.load(localPropertiesFile.inputStream())
         }
 
-        val appVersionName = localProperties.getProperty("VERSION_NAME") ?: "1.0.6"
-        val appVersionCode = localProperties.getProperty("VERSION_CODE")?.toIntOrNull() ?: 6
+        val appVersionName = (project.findProperty("VERSION_NAME") as? String)
+            ?: System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }
+            ?: localProperties.getProperty("VERSION_NAME")
+            ?: "1.2.2"
+        val appVersionCode = (project.findProperty("VERSION_CODE") as? String)?.toIntOrNull()
+            ?: System.getenv("VERSION_CODE")?.toIntOrNull()
+            ?: localProperties.getProperty("VERSION_CODE")?.toIntOrNull()
+            ?: 122
         versionCode = appVersionCode
         versionName = appVersionName
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -32,10 +42,7 @@ android {
         val githubRepo = localProperties.getProperty("GITHUB_REPO") ?: "Zelldrys-thon/Film.apk"
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
 
-        val githubPat = localProperties.getProperty("GITHUB_PAT") ?: ""
-        buildConfigField("String", "GITHUB_PAT", "\"$githubPat\"")
-
-        val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "http://192.168.18.149:3000/"
+        val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "http://192.168.18.154:3000/"
         buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
     }
 
@@ -99,6 +106,9 @@ dependencies {
 
     // Google Sign-In & Play Services Auth
     implementation("com.google.android.gms:play-services-auth:21.2.0")
+
+    // On-device Background Removal (ML Kit Selfie Segmentation - cached offline)
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
 
     // Testing
     testImplementation(libs.junit)

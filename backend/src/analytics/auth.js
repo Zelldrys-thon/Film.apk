@@ -1,7 +1,9 @@
 const crypto = require('crypto');
+const { db } = require('./db');
 
-// Password developer aman (dapat di-override via env DEVELOPER_PASSWORD)
-const DEVELOPER_PASSWORD = process.env.DEVELOPER_PASSWORD || 'cinemahub-dev-2026';
+// Password developer default (dapat di-override via env DEVELOPER_PASSWORD atau diubah dari dashboard)
+const DEFAULT_DEVELOPER_PASSWORD = process.env.DEVELOPER_PASSWORD || 'cinemahub-dev-2026';
+const SETTINGS_PASSWORD_KEY = 'developer_password_hash';
 
 // Simpan active sessions di memory (token -> expiry)
 const activeSessions = new Map();
@@ -11,12 +13,65 @@ function getClientIp(req) {
   return req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
 }
 
+function hashPasswordScrypt(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
+
+function verifyScryptHash(password, stored) {
+  const parts = String(stored || '').split(':');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, hexHash] = parts;
+  const expected = Buffer.from(hexHash, 'hex');
+  const actual = crypto.scryptSync(password, salt, 64);
+  if (expected.length !== actual.length) return false;
+  return crypto.timingSafeEqual(expected, actual);
+}
+
+function getStoredPasswordHash() {
+  try {
+    const row = db.prepare('SELECT value FROM developer_settings WHERE key = ?').get(SETTINGS_PASSWORD_KEY);
+    return row ? row.value : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function verifyPassword(inputPassword) {
   if (!inputPassword || typeof inputPassword !== 'string') return false;
-  // Gunakan timingSafeEqual untuk mencegah timing attack
-  const hashExpected = crypto.createHash('sha256').update(DEVELOPER_PASSWORD).digest();
+
+  const customHash = getStoredPasswordHash();
+  if (customHash) {
+    return verifyScryptHash(inputPassword, customHash);
+  }
+
+  // Fallback ke env DEVELOPER_PASSWORD atau default
+  const hashExpected = crypto.createHash('sha256').update(DEFAULT_DEVELOPER_PASSWORD).digest();
   const hashInput = crypto.createHash('sha256').update(inputPassword).digest();
   return crypto.timingSafeEqual(hashExpected, hashInput);
+}
+
+function changeDeveloperPassword(currentPassword, newPassword) {
+  if (!verifyPassword(currentPassword)) {
+    return { success: false, error: 'Password saat ini salah.' };
+  }
+  const cleanNew = String(newPassword || '').trim();
+  if (cleanNew.length < 6 || cleanNew.length > 128) {
+    return { success: false, error: 'Password baru harus 6–128 karakter.' };
+  }
+
+  const newHash = hashPasswordScrypt(cleanNew);
+  db.prepare(`
+    INSERT INTO developer_settings (key, value, updated_at)
+    VALUES (?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(key) DO UPDATE SET
+      value = excluded.value,
+      updated_at = CURRENT_TIMESTAMP
+  `).run(SETTINGS_PASSWORD_KEY, newHash);
+
+  failedAttempts.clear();
+  return { success: true, message: 'Password developer berhasil diperbarui.' };
 }
 
 function authenticateDeveloper(req, password) {
@@ -64,7 +119,20 @@ function isValidToken(token) {
 }
 
 function requireDeveloperAuth(req, res, next) {
-  // Ambil token dari Authorization header, query parameter, atau cookie
+  const adminApiKey = process.env.ADMIN_API_KEY;
+  const headerAdminKey = String(req.headers['x-admin-key'] || '').trim();
+  if (adminApiKey && headerAdminKey) {
+    const bufA = Buffer.from(headerAdminKey);
+    const bufB = Buffer.from(adminApiKey);
+    if (bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB)) {
+      return next();
+    }
+    return res.status(401).json({
+      success: false,
+      message: 'Akses ditolak: ADMIN_API_KEY tidak valid.'
+    });
+  }
+
   let token = null;
 
   const authHeader = req.headers['authorization'];
@@ -93,5 +161,6 @@ function requireDeveloperAuth(req, res, next) {
 module.exports = {
   authenticateDeveloper,
   requireDeveloperAuth,
-  isValidToken
+  isValidToken,
+  changeDeveloperPassword
 };

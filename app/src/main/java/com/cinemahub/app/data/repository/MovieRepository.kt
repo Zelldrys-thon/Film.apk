@@ -1,308 +1,561 @@
 package com.cinemahub.app.data.repository
 
 import com.cinemahub.app.data.api.ApiClient
+import com.cinemahub.app.data.api.OmegaTechClient
 import com.cinemahub.app.data.mapper.MovieMapper
-import com.cinemahub.app.data.model.CastMember
+import com.cinemahub.app.data.mapper.OmegaTechParser
 import com.cinemahub.app.data.model.Movie
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * MovieRepository berbasis katalog OmegaTech MovieBox-pro secara penuh
+ * sehingga setiap film & serial TV langsung membawa subjectId dan detailPath yang 100% akurat.
+ */
 object MovieRepository {
 
-    // Offline / fallback dataset so the app always functions even with no internet
-    private val fallbackMovies = listOf(
-        Movie(
-            id = "693134",
-            title = "Dune: Part Two",
-            originalTitle = "Dune: Part Two",
-            overview = "Paul Atreides bersatu dengan Chani dan Fremen untuk membalas dendam terhadap para konspirator yang telah menghancurkan keluarganya. Menghadapi pilihan antara cinta dalam hidupnya dan nasib alam semesta, ia berusaha mencegah masa depan mengerikan.",
-            posterUrl = "https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg",
-            backdropUrl = "https://image.tmdb.org/t/p/w1280/xOMo8BRK7PfcJv9JCnx7s5200bm.jpg",
-            rating = 8.6,
-            ratingCount = "450K",
-            releaseYear = 2024,
-            duration = "2j 46m",
-            genres = listOf("Sci-Fi", "Petualangan", "Aksi"),
-            director = "Denis Villeneuve",
-            ageRating = "13+",
-            cast = listOf(
-                CastMember("Timothée Chalamet", "Paul Atreides"),
-                CastMember("Zendaya", "Chani"),
-                CastMember("Rebecca Ferguson", "Lady Jessica"),
-                CastMember("Javier Bardem", "Stilgar"),
-                CastMember("Austin Butler", "Feyd-Rautha"),
-                CastMember("Florence Pugh", "Princess Irulan")
-            ),
-            isFeatured = true,
-            isPopular = true,
-            isLatest = true,
-            trailerKey = "Way9Dexny3w",
-            imdbId = "tt15239678"
-        ),
-        Movie(
-            id = "872585",
-            title = "Oppenheimer",
-            originalTitle = "Oppenheimer",
-            overview = "Kisah ilmuwan fisika teoretis Amerika Serikat, J. Robert Oppenheimer, yang memimpin Proyek Manhattan di Los Alamos untuk mengembangkan senjata nuklir pertama di dunia.",
-            posterUrl = "https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
-            backdropUrl = "https://image.tmdb.org/t/p/w1280/rLb2cwF3Pazuxaj0sRXQ037tGI1.jpg",
-            rating = 8.9,
-            ratingCount = "720K",
-            releaseYear = 2023,
-            duration = "3j 00m",
-            genres = listOf("Biografi", "Drama", "Sejarah"),
-            director = "Christopher Nolan",
-            ageRating = "17+",
-            cast = listOf(
-                CastMember("Cillian Murphy", "J. Robert Oppenheimer"),
-                CastMember("Emily Blunt", "Katherine Oppenheimer"),
-                CastMember("Matt Damon", "Leslie Groves"),
-                CastMember("Robert Downey Jr.", "Lewis Strauss")
-            ),
-            isFeatured = false,
-            isPopular = true,
-            isLatest = false,
-            trailerKey = "uYPbbksJxIg",
-            imdbId = "tt15398776"
-        ),
-        Movie(
-            id = "569094",
-            title = "Spider-Man: Across the Spider-Verse",
-            originalTitle = "Spider-Man: Across the Spider-Verse",
-            overview = "Miles Morales terlempar melintasi Multiverse, di mana ia bertemu dengan Spider-Society yang bertugas melindungi keberadaan alam semesta.",
-            posterUrl = "https://image.tmdb.org/t/p/w500/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg",
-            backdropUrl = "https://image.tmdb.org/t/p/w1280/4HodYYKEIsGOdinkGi2Ucz6X9i0.jpg",
-            rating = 8.7,
-            ratingCount = "390K",
-            releaseYear = 2023,
-            duration = "2j 20m",
-            genres = listOf("Animasi", "Aksi", "Sci-Fi"),
-            director = "Joaquim Dos Santos",
-            ageRating = "SU",
-            cast = listOf(
-                CastMember("Shameik Moore", "Miles Morales (voice)"),
-                CastMember("Hailee Steinfeld", "Gwen Stacy (voice)"),
-                CastMember("Oscar Isaac", "Miguel O'Hara (voice)")
-            ),
-            isFeatured = false,
-            isPopular = true,
-            isLatest = false,
-            trailerKey = "cqGjhVJWtEg",
-            imdbId = "tt9362722"
-        ),
-        Movie(
-            id = "157336",
-            title = "Interstellar",
-            originalTitle = "Interstellar",
-            overview = "Ketika masa depan Bumi terancam oleh krisis pangan dan badai debu, sekelompok penjelajah luar angkasa melakukan perjalanan melewati lubang cacing untuk mencari rumah baru.",
-            posterUrl = "https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg",
-            backdropUrl = "https://image.tmdb.org/t/p/w1280/xJHokMbljvjADYdit5fK5VQsXEG.jpg",
-            rating = 8.7,
-            ratingCount = "1.8M",
-            releaseYear = 2014,
-            duration = "2j 49m",
-            genres = listOf("Petualangan", "Drama", "Sci-Fi"),
-            director = "Christopher Nolan",
-            ageRating = "13+",
-            cast = listOf(
-                CastMember("Matthew McConaughey", "Joseph Cooper"),
-                CastMember("Anne Hathaway", "Dr. Amelia Brand"),
-                CastMember("Jessica Chastain", "Murphy Cooper")
-            ),
-            isFeatured = false,
-            isPopular = true,
-            isLatest = false,
-            trailerKey = "zSWdZVtXT7E",
-            imdbId = "tt0816692"
-        ),
-        Movie(
-            id = "533535",
-            title = "Deadpool & Wolverine",
-            originalTitle = "Deadpool & Wolverine",
-            overview = "Wade Wilson yang lesu harus kembali mengenakan kostum Deadpool ketika TVA menariknya ke misi baru yang mengancam semestanya bersama Wolverine.",
-            posterUrl = "https://image.tmdb.org/t/p/w500/8cdWjvZQUExUUTzyp4t6EDMubfO.jpg",
-            backdropUrl = "https://image.tmdb.org/t/p/w1280/yDHYTfA3R0jFYba16jBB1ef8oIt.jpg",
-            rating = 8.0,
-            ratingCount = "290K",
-            releaseYear = 2024,
-            duration = "2j 08m",
-            genres = listOf("Aksi", "Komedi", "Sci-Fi"),
-            director = "Shawn Levy",
-            ageRating = "17+",
-            cast = listOf(
-                CastMember("Ryan Reynolds", "Wade Wilson / Deadpool"),
-                CastMember("Hugh Jackman", "Logan / Wolverine")
-            ),
-            isFeatured = false,
-            isPopular = true,
-            isLatest = true,
-            trailerKey = "73_1biulkYk"
-        ),
-        Movie(
-            id = "823464",
-            title = "Godzilla x Kong: The New Empire",
-            originalTitle = "Godzilla x Kong: The New Empire",
-            overview = "Pertarungan dahsyat kembali terjadi ketika Kong dan Godzilla harus bersatu melawan ancaman raksasa tak dikenal yang bersembunyi di dalam Hollow Earth.",
-            posterUrl = "https://image.tmdb.org/t/p/w500/bQ2ywkchCe02AcE2dUQI71x2Xq9.jpg",
-            backdropUrl = "https://image.tmdb.org/t/p/w1280/qrGtVFxaD8c7et0j3sjYne7Ux0Z.jpg",
-            rating = 7.2,
-            ratingCount = "180K",
-            releaseYear = 2024,
-            duration = "1j 55m",
-            genres = listOf("Aksi", "Sci-Fi", "Petualangan"),
-            director = "Adam Wingard",
-            ageRating = "13+",
-            cast = listOf(
-                CastMember("Rebecca Hall", "Dr. Ilene Andrews"),
-                CastMember("Brian Tyree Henry", "Bernie Hayes")
-            ),
-            isFeatured = false,
-            isPopular = false,
-            isLatest = true,
-            trailerKey = "lV1OOlGwExM"
-        )
+    private const val FEED_CACHE_TTL_MS = 10 * 60 * 1000L // 10 menit
+    private val homeMutex = Mutex()
+
+    private val memoryCache = ConcurrentHashMap<String, Movie>()
+    private val detailCache = ConcurrentHashMap<String, Movie>()
+
+    @Volatile
+    private var cachedHomeMovies: List<Movie> = emptyList()
+
+    @Volatile
+    private var cachedPopularMovies: List<Movie> = emptyList()
+
+    @Volatile
+    private var cachedLatestSeriesAndMovies: List<Movie> = emptyList()
+
+    @Volatile
+    private var cachedActionMovies: List<Movie> = emptyList()
+
+    @Volatile
+    private var homeFetchedAt: Long = 0L
+
+    @Volatile
+    private var cachedTrendingMovies: List<Movie> = emptyList()
+
+    @Volatile
+    private var trendingFetchedAt: Long = 0L
+
+    @Volatile
+    private var cachedForYouMovies: List<Movie> = emptyList()
+
+    @Volatile
+    private var forYouFetchedAt: Long = 0L
+
+    @Volatile
+    private var omegaRateLimitedUntilMs: Long = 0L
+
+    private fun isOmegaRateLimited(): Boolean = System.currentTimeMillis() < omegaRateLimitedUntilMs
+
+    private val blockedSectionKeywords = listOf(
+        "nollywood", "africa", "football", "sport", "live", "adult", "18+"
     )
 
-    // Cache of fetched movies for instant ID lookups
-    private val memoryCache = mutableMapOf<String, Movie>()
+    private fun isHomeCacheValid(): Boolean {
+        return cachedHomeMovies.isNotEmpty() && (System.currentTimeMillis() - homeFetchedAt) < FEED_CACHE_TTL_MS
+    }
 
-    init {
-        fallbackMovies.forEach { memoryCache[it.id] = it }
+    private fun isTrendingCacheValid(): Boolean {
+        return cachedTrendingMovies.isNotEmpty() && (System.currentTimeMillis() - trendingFetchedAt) < FEED_CACHE_TTL_MS
+    }
+
+    private fun isForYouCacheValid(): Boolean {
+        return cachedForYouMovies.isNotEmpty() && (System.currentTimeMillis() - forYouFetchedAt) < FEED_CACHE_TTL_MS
+    }
+
+    private fun cacheMovies(list: List<Movie>) {
+        for (movie in list) {
+            val existing = memoryCache[movie.id]
+            // Jangan timpa detail lengkap (dengan cast/seasons) dengan ringkasan list
+            if (existing == null || (existing.cast.isEmpty() && existing.seasons.isEmpty())) {
+                memoryCache[movie.id] = movie
+            }
+        }
+    }
+
+    private suspend fun ensureHomeLoaded() = homeMutex.withLock {
+        if (isHomeCacheValid()) return@withLock
+
+        val response = OmegaTechClient.api.getHome()
+        if (!response.isSuccessful) {
+            throw Exception("Server katalog mengembalikan HTTP ${response.code()}")
+        }
+        val body = response.body()
+        if (body == null || !body.success || body.statusCode != 200) {
+            throw Exception(body?.error ?: "Gagal memuat beranda MovieBox-pro")
+        }
+
+        val sections = body.data?.operatingList.orEmpty()
+            .filter { sec ->
+                val titleLower = sec.title.orEmpty().lowercase()
+                blockedSectionKeywords.none { titleLower.contains(it) }
+            }
+
+        val popularList = mutableListOf<Movie>()
+        val seriesAndLatestList = mutableListOf<Movie>()
+        val actionList = mutableListOf<Movie>()
+        val allList = mutableListOf<Movie>()
+
+        for (section in sections) {
+            val secTitle = section.title.orEmpty().lowercase()
+            val mapped = section.subjects.orEmpty()
+                .filter { it.hasResource && !it.isPornographic }
+                .mapNotNull { sub ->
+                    OmegaTechParser.mapSubjectToMovie(
+                        subject = sub,
+                        isPopular = secTitle.contains("popular"),
+                        isLatest = secTitle.contains("new") || secTitle.contains("2025") || secTitle.contains("2026")
+                    )
+                }
+
+            if (mapped.isEmpty()) continue
+            allList.addAll(mapped)
+
+            when {
+                secTitle.contains("popular movie") || secTitle.contains("hot") || secTitle.contains("top") -> {
+                    popularList.addAll(mapped)
+                }
+                secTitle.contains("series") || secTitle.contains("christmas") || secTitle.contains("latest") -> {
+                    seriesAndLatestList.addAll(mapped)
+                }
+                secTitle.contains("action") || secTitle.contains("fantasy") || secTitle.contains("superhero") || secTitle.contains("sci") -> {
+                    actionList.addAll(mapped)
+                }
+            }
+        }
+
+        val dedupAll = allList.distinctBy { it.id }
+        val dedupPopular = popularList.distinctBy { it.id }.ifEmpty {
+            dedupAll.filter { it.subjectType == 1 }.take(18)
+        }
+        val dedupLatest = seriesAndLatestList.distinctBy { it.id }.ifEmpty {
+            dedupAll.sortedByDescending { it.releaseYear }.take(18)
+        }
+        val dedupAction = actionList.distinctBy { it.id }.ifEmpty {
+            dedupAll.filter { m ->
+                m.genres.any { g ->
+                    g.contains("Action", true) || g.contains("Adventure", true) || g.contains("Fantasy", true) || g.contains("Sci-Fi", true)
+                }
+            }.ifEmpty { dedupAll.take(16) }
+        }
+
+        cachedHomeMovies = dedupAll
+        cachedPopularMovies = dedupPopular
+        cachedLatestSeriesAndMovies = dedupLatest
+        cachedActionMovies = dedupAction
+        homeFetchedAt = System.currentTimeMillis()
+
+        cacheMovies(dedupAll)
+    }
+
+    /** Katalog yang sudah dimuat (trending + beranda), tanpa duplikat, untuk carousel jendela detail. */
+    fun getCachedCatalog(): List<Movie> =
+        (cachedTrendingMovies + cachedHomeMovies).distinctBy { it.id }
+
+    suspend fun getTrendingMovies(): Result<List<Movie>> = withContext(Dispatchers.IO) {
+        try {
+            if (isTrendingCacheValid()) {
+                return@withContext Result.success(cachedTrendingMovies)
+            }
+            val response = OmegaTechClient.api.getTrending()
+            if (!response.isSuccessful) {
+                throw Exception("HTTP ${response.code()}")
+            }
+            val body = response.body()
+            if (body == null || !body.success || body.statusCode != 200) {
+                throw Exception(body?.error ?: "Gagal memuat trending")
+            }
+
+            val movies = body.data?.subjectList.orEmpty()
+                .filter { it.hasResource && !it.isPornographic }
+                .mapIndexedNotNull { index, sub ->
+                    OmegaTechParser.mapSubjectToMovie(
+                        subject = sub,
+                        isFeatured = index == 0,
+                        isPopular = true
+                    )
+                }
+                .distinctBy { it.id }
+
+            cachedTrendingMovies = movies
+            trendingFetchedAt = System.currentTimeMillis()
+            cacheMovies(movies)
+            Result.success(movies)
+        } catch (e: Exception) {
+            if (cachedTrendingMovies.isNotEmpty()) {
+                return@withContext Result.success(cachedTrendingMovies)
+            }
+            // Fallback ke TMDB API agar beranda tetap tampil penuh meski OmegaTech sedang limit
+            runCatching {
+                val tmdb = ApiClient.tmdbService.getTrendingMovies(ApiClient.tmdbApiKey)
+                val mapped = tmdb.results.map { MovieMapper.fromDto(it) }.filter { it.posterUrl.isNotBlank() }
+                if (mapped.isNotEmpty()) {
+                    cachedTrendingMovies = mapped
+                    trendingFetchedAt = System.currentTimeMillis()
+                    cacheMovies(mapped)
+                }
+                mapped
+            }.fold(
+                onSuccess = { if (it.isNotEmpty()) Result.success(it) else Result.failure(e) },
+                onFailure = { Result.failure(e) }
+            )
+        }
     }
 
     suspend fun getPopularMovies(): Result<List<Movie>> = withContext(Dispatchers.IO) {
         try {
-            val response = ApiClient.tmdbService.getPopularMovies(apiKey = ApiClient.tmdbApiKey)
-            val list = response.results.map { MovieMapper.fromDto(it).copy(isPopular = true) }
-            list.forEach { memoryCache[it.id] = it }
-            if (list.isNotEmpty()) Result.success(list) else Result.success(fallbackMovies)
+            ensureHomeLoaded()
+            Result.success(cachedPopularMovies)
         } catch (e: Exception) {
-            val fallback = fallbackMovies.filter { it.isPopular }
-            Result.success(fallback)
+            if (cachedPopularMovies.isNotEmpty()) return@withContext Result.success(cachedPopularMovies)
+            runCatching {
+                val tmdb = ApiClient.tmdbService.getPopularMovies(ApiClient.tmdbApiKey)
+                val mapped = tmdb.results.map { MovieMapper.fromDto(it) }.filter { it.posterUrl.isNotBlank() }
+                if (mapped.isNotEmpty()) {
+                    cachedPopularMovies = mapped
+                    cacheMovies(mapped)
+                }
+                mapped
+            }.fold(
+                onSuccess = { if (it.isNotEmpty()) Result.success(it) else Result.failure(e) },
+                onFailure = { Result.failure(e) }
+            )
         }
     }
 
-    suspend fun getTrendingMovies(): Result<List<Movie>> = withContext(Dispatchers.IO) {
+    /**
+     * Bagian "Untukmu" di Beranda:
+     * Berisi film kartun & superhero terkenal seperti Spider-Man, Frozen, Marvel,
+     * Avengers, Kung Fu Panda, Toy Story, Zootopia, Minions, dll.
+     * Mengambil dari TMDB agar cepat dan tidak memicu rate-limit OmegaTech saat startup.
+     */
+    suspend fun getForYouMovies(): Result<List<Movie>> = withContext(Dispatchers.IO) {
         try {
-            val response = ApiClient.tmdbService.getTrendingMovies(apiKey = ApiClient.tmdbApiKey)
-            val list = response.results.map { MovieMapper.fromDto(it).copy(isFeatured = true) }
-            list.forEach { memoryCache[it.id] = it }
-            if (list.isNotEmpty()) Result.success(list) else Result.success(fallbackMovies)
+            if (isForYouCacheValid()) {
+                return@withContext Result.success(cachedForYouMovies)
+            }
+
+            val featuredQueries = listOf(
+                "Spider-Man",
+                "Frozen",
+                "Avengers",
+                "Kung Fu Panda",
+                "Toy Story",
+                "Minions",
+                "Zootopia",
+                "Marvel"
+            )
+
+            val perQueryLists: List<List<Movie>> = coroutineScope {
+                featuredQueries.map { query ->
+                    async {
+                        runCatching {
+                            val resp = ApiClient.tmdbService.searchMovies(
+                                apiKey = ApiClient.tmdbApiKey,
+                                query = query,
+                                page = 1
+                            )
+                            resp.results
+                                .map { MovieMapper.fromDto(it) }
+                                .filter { it.posterUrl.isNotBlank() }
+                                .take(3)
+                        }.getOrDefault(emptyList())
+                    }
+                }.awaitAll()
+            }
+
+            // Interleave round-robin agar variasi judul langsung terlihat di urutan awal
+            val interleaved = mutableListOf<Movie>()
+            val maxPerBucket = perQueryLists.maxOfOrNull { it.size } ?: 0
+            for (rank in 0 until maxPerBucket) {
+                for (bucket in perQueryLists) {
+                    bucket.getOrNull(rank)?.let { interleaved.add(it) }
+                }
+            }
+
+            var curated = interleaved.distinctBy { it.id }.take(24)
+
+            if (curated.isEmpty()) {
+                val keywords = listOf("spider", "frozen", "marvel", "avenger", "kung fu panda", "toy story", "minion", "zootopia", "moana")
+                curated = (cachedHomeMovies + cachedTrendingMovies)
+                    .distinctBy { it.id }
+                    .filter { m ->
+                        val titleLower = m.title.lowercase()
+                        keywords.any { titleLower.contains(it) } ||
+                            m.genres.any { g ->
+                                g.contains("Animation", true) || g.contains("Animasi", true) || g.contains("Family", true) || g.contains("Cartoon", true)
+                            }
+                    }
+                    .take(24)
+            }
+
+            if (curated.isNotEmpty()) {
+                cachedForYouMovies = curated
+                forYouFetchedAt = System.currentTimeMillis()
+                cacheMovies(curated)
+            }
+            Result.success(curated)
         } catch (e: Exception) {
-            Result.success(fallbackMovies)
+            if (cachedForYouMovies.isNotEmpty()) Result.success(cachedForYouMovies) else Result.failure(e)
         }
     }
 
     suspend fun getNowPlayingMovies(): Result<List<Movie>> = withContext(Dispatchers.IO) {
         try {
-            val response = ApiClient.tmdbService.getNowPlayingMovies(apiKey = ApiClient.tmdbApiKey)
-            val list = response.results.map { MovieMapper.fromDto(it).copy(isLatest = true) }
-            list.forEach { memoryCache[it.id] = it }
-            if (list.isNotEmpty()) Result.success(list) else Result.success(fallbackMovies.filter { it.isLatest })
+            ensureHomeLoaded()
+            Result.success(cachedLatestSeriesAndMovies)
         } catch (e: Exception) {
-            Result.success(fallbackMovies.filter { it.isLatest })
+            if (cachedLatestSeriesAndMovies.isNotEmpty()) return@withContext Result.success(cachedLatestSeriesAndMovies)
+            runCatching {
+                val tmdb = ApiClient.tmdbService.getNowPlayingMovies(ApiClient.tmdbApiKey)
+                val mapped = tmdb.results.map { MovieMapper.fromDto(it) }.filter { it.posterUrl.isNotBlank() }
+                if (mapped.isNotEmpty()) {
+                    cachedLatestSeriesAndMovies = mapped
+                    cacheMovies(mapped)
+                }
+                mapped
+            }.fold(
+                onSuccess = { if (it.isNotEmpty()) Result.success(it) else Result.failure(e) },
+                onFailure = { Result.failure(e) }
+            )
         }
     }
 
     suspend fun getMoviesByGenre(genreId: Int): Result<List<Movie>> = withContext(Dispatchers.IO) {
         try {
-            val response = ApiClient.tmdbService.getMoviesByGenre(
-                apiKey = ApiClient.tmdbApiKey,
-                genreId = genreId
-            )
-            val list = response.results.map { MovieMapper.fromDto(it) }
-            list.forEach { memoryCache[it.id] = it }
-            if (list.isNotEmpty()) Result.success(list) else Result.success(fallbackMovies)
+            ensureHomeLoaded()
+            Result.success(cachedActionMovies)
         } catch (e: Exception) {
-            Result.success(fallbackMovies)
+            if (cachedActionMovies.isNotEmpty()) return@withContext Result.success(cachedActionMovies)
+            runCatching {
+                val tmdb = ApiClient.tmdbService.getMoviesByGenre(ApiClient.tmdbApiKey, genreId)
+                val mapped = tmdb.results.map { MovieMapper.fromDto(it) }.filter { it.posterUrl.isNotBlank() }
+                if (mapped.isNotEmpty()) {
+                    cachedActionMovies = mapped
+                    cacheMovies(mapped)
+                }
+                mapped
+            }.fold(
+                onSuccess = { if (it.isNotEmpty()) Result.success(it) else Result.failure(e) },
+                onFailure = { Result.failure(e) }
+            )
         }
     }
 
     suspend fun searchMovies(query: String): Result<List<Movie>> = withContext(Dispatchers.IO) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) {
-            return@withContext Result.success(memoryCache.values.toList().ifEmpty { fallbackMovies })
+        val cleanQuery = query.trim()
+        try {
+            if (cleanQuery.isBlank()) {
+                val forYou = getForYouMovies().getOrDefault(emptyList())
+                val trending = getTrendingMovies().getOrDefault(emptyList())
+                val combined = (forYou + trending).distinctBy { it.id }
+                if (combined.isNotEmpty()) return@withContext Result.success(combined)
+                ensureHomeLoaded()
+                return@withContext Result.success(cachedPopularMovies)
+            }
+
+            if (!isOmegaRateLimited()) {
+                val response = OmegaTechClient.api.search(query = cleanQuery, page = 1)
+                if (response.code() == 403 || response.code() == 429) {
+                    omegaRateLimitedUntilMs = System.currentTimeMillis() + 3 * 60 * 1000L
+                    throw Exception("OmegaTech rate limited HTTP ${response.code()}")
+                }
+                if (!response.isSuccessful) {
+                    throw Exception("HTTP ${response.code()}")
+                }
+                val body = response.body()
+                if (body == null || !body.success || body.statusCode != 200) {
+                    throw Exception(body?.error ?: "Pencarian gagal")
+                }
+
+                val rawItems = body.data?.allSubjects().orEmpty()
+                val movies = rawItems
+                    .filter { it.hasResource && !it.isPornographic }
+                    .mapNotNull { OmegaTechParser.mapSubjectToMovie(it) }
+                    .distinctBy { it.id }
+
+                if (movies.isNotEmpty()) {
+                    cacheMovies(movies)
+                    return@withContext Result.success(movies)
+                }
+            }
+            throw Exception("OmegaTech empty or cooldown")
+        } catch (e: Exception) {
+            android.util.Log.d("MovieRepository", "searchMovies('$cleanQuery') fallback TMDB: ${e.message}")
+            if (cleanQuery.isNotBlank()) {
+                runCatching {
+                    val tmdb = ApiClient.tmdbService.searchMovies(ApiClient.tmdbApiKey, cleanQuery)
+                    val mapped = tmdb.results.map { MovieMapper.fromDto(it) }.filter { it.posterUrl.isNotBlank() }
+                    android.util.Log.d("MovieRepository", "TMDB searchMovies('$cleanQuery') -> ${mapped.size} items")
+                    if (mapped.isNotEmpty()) {
+                        cacheMovies(mapped)
+                        mapped
+                    } else {
+                        memoryCache.values.filter { it.title.contains(cleanQuery, ignoreCase = true) }.toList()
+                    }
+                }.fold(
+                    onSuccess = { Result.success(it) },
+                    onFailure = { err ->
+                        android.util.Log.e("MovieRepository", "TMDB searchMovies('$cleanQuery') failed: ${err.message}", err)
+                        val local = memoryCache.values.filter { it.title.contains(cleanQuery, ignoreCase = true) }.toList()
+                        if (local.isNotEmpty()) Result.success(local) else Result.failure(e)
+                    }
+                )
+            } else {
+                Result.failure(e)
+            }
+        }
+    }
+
+    /**
+     * Memuat detail lengkap (sinopsis, cast, director, seasons, trailer) dari OmegaTech action=detail.
+     */
+    suspend fun getMovieDetails(
+        movieId: String,
+        detailPathHint: String? = null,
+        titleHint: String? = null
+    ): Result<Movie> = withContext(Dispatchers.IO) {
+        detailCache[movieId]?.let { return@withContext Result.success(it) }
+
+        val cachedSummary = memoryCache[movieId]
+        var resolvedSubjectId = movieId
+        var resolvedDetailPath = detailPathHint?.takeIf { it.isNotBlank() }
+            ?: cachedSummary?.detailPath?.takeIf { it.isNotBlank() }
+            ?: ""
+
+        // Migrasi halus untuk item lama (Watchlist / Continue Watching dari versi sebelumnya) yang belum menyimpan detailPath
+        if (resolvedDetailPath.isBlank() && !titleHint.isNullOrBlank()) {
+            val searchResult = searchMovies(titleHint).getOrDefault(emptyList())
+            val matched = searchResult.firstOrNull { it.id == movieId }
+                ?: searchResult.firstOrNull { it.title.equals(titleHint, ignoreCase = true) }
+                ?: searchResult.firstOrNull()
+            if (matched != null && matched.detailPath.isNotBlank()) {
+                resolvedSubjectId = matched.id
+                resolvedDetailPath = matched.detailPath
+            }
+        }
+
+        if (resolvedDetailPath.isBlank()) {
+            val tmdbId = movieId.toIntOrNull()
+            if (tmdbId != null) {
+                val tmdbDetail = runCatching {
+                    MovieMapper.fromDetailDto(ApiClient.tmdbService.getMovieDetails(tmdbId, ApiClient.tmdbApiKey))
+                }.getOrNull()
+                if (tmdbDetail != null) {
+                    detailCache[movieId] = tmdbDetail
+                    return@withContext Result.success(tmdbDetail)
+                }
+            }
+            return@withContext if (cachedSummary != null) {
+                Result.success(cachedSummary)
+            } else {
+                Result.failure(Exception("Detail film tidak ditemukan di katalog MovieBox-pro. Silakan cari judul film ini lewat pencarian."))
+            }
         }
 
         try {
-            val response = ApiClient.tmdbService.searchMovies(
-                apiKey = ApiClient.tmdbApiKey,
-                query = trimmed
+            val response = OmegaTechClient.api.getDetail(
+                subjectId = resolvedSubjectId,
+                detailPath = resolvedDetailPath
             )
-            val list = response.results.map { MovieMapper.fromDto(it) }
-            list.forEach { memoryCache[it.id] = it }
-            Result.success(list)
-        } catch (e: Exception) {
-            // Local fallback filter on cache
-            val localResults = memoryCache.values.filter { movie ->
-                movie.title.contains(trimmed, ignoreCase = true) ||
-                movie.originalTitle.contains(trimmed, ignoreCase = true) ||
-                movie.genres.any { it.contains(trimmed, ignoreCase = true) }
-            }
-            Result.success(localResults)
-        }
-    }
-
-    suspend fun getMovieDetails(id: String): Result<Movie> = withContext(Dispatchers.IO) {
-        val intId = id.toIntOrNull()
-        if (intId != null) {
-            try {
-                val detailDto = ApiClient.tmdbService.getMovieDetails(
-                    movieId = intId,
-                    apiKey = ApiClient.tmdbApiKey
-                )
-                val movie = MovieMapper.fromDetailDto(detailDto)
-                memoryCache[movie.id] = movie
-                return@withContext Result.success(movie)
-            } catch (e: Exception) {
-                // Ignore and check cache/fallback
-            }
-        }
-
-        val cached = memoryCache[id] ?: fallbackMovies.find { it.id == id }
-        if (cached != null) {
-            Result.success(cached)
-        } else {
-            Result.failure(Exception("Film tidak ditemukan"))
-        }
-    }
-
-    suspend fun getSimilarMovies(movieId: String, currentMovie: Movie? = null): Result<List<Movie>> = withContext(Dispatchers.IO) {
-        val intId = movieId.toIntOrNull()
-        if (intId != null) {
-            try {
-                val response = ApiClient.tmdbService.getSimilarMovies(
-                    movieId = intId,
-                    apiKey = ApiClient.tmdbApiKey
-                )
-                val list = response.results.map { MovieMapper.fromDto(it) }
-                list.forEach { memoryCache[it.id] = it }
-                if (list.isNotEmpty()) {
-                    return@withContext Result.success(list)
+            if (!response.isSuccessful) {
+                return@withContext if (cachedSummary != null) {
+                    Result.success(cachedSummary)
+                } else {
+                    Result.failure(Exception("Gagal memuat detail (HTTP ${response.code()})"))
                 }
-            } catch (_: Exception) {}
-        }
-
-        // Algoritma rekomendasi cerdas berbasis kemiripan genre, dekade, dan metadata
-        val targetGenres = currentMovie?.genres.orEmpty()
-        val allAvailable = getAllMovies().filter { it.id != movieId }
-        val sortedBySimilarity = allAvailable.sortedByDescending { other ->
-            var score = 0
-            score += other.genres.count { g -> targetGenres.any { tg -> tg.equals(g, ignoreCase = true) } } * 10
-            if (currentMovie != null && Math.abs(other.releaseYear - currentMovie.releaseYear) <= 4) {
-                score += 3
             }
-            score
+
+            val body = response.body()
+            val subject = body?.data?.subject
+            if (body == null || !body.success || body.statusCode != 200 || subject == null) {
+                return@withContext if (cachedSummary != null) {
+                    Result.success(cachedSummary)
+                } else {
+                    Result.failure(Exception(body?.error ?: "Detail film tidak tersedia"))
+                }
+            }
+
+            val mapped = OmegaTechParser.mapSubjectToMovie(
+                subject = subject,
+                detailData = body.data
+            ) ?: return@withContext Result.failure(Exception("Format detail film tidak valid"))
+
+            val finalMovie = if (mapped.detailPath.isBlank()) {
+                mapped.copy(detailPath = resolvedDetailPath)
+            } else {
+                mapped
+            }
+
+            detailCache[finalMovie.id] = finalMovie
+            memoryCache[finalMovie.id] = finalMovie
+            Result.success(finalMovie)
+        } catch (e: Exception) {
+            if (cachedSummary != null) {
+                Result.success(cachedSummary)
+            } else {
+                Result.failure(e)
+            }
         }
-        Result.success(sortedBySimilarity.take(8))
     }
 
-    // Synchronous fallback helper for backward compatibility
-    fun getFeaturedMovie(): Movie {
-        return memoryCache.values.firstOrNull { it.isFeatured } ?: fallbackMovies.first()
+    /**
+     * Memuat daftar Film Serupa langsung dari endpoint OmegaTech action=recommend.
+     */
+    suspend fun getSimilarMovies(movieId: String, currentMovie: Movie? = null): Result<List<Movie>> = withContext(Dispatchers.IO) {
+        try {
+            val targetId = currentMovie?.id?.takeIf { it.isNotBlank() } ?: movieId
+            val response = OmegaTechClient.api.getRecommend(subjectId = targetId)
+            if (response.isSuccessful) {
+                val body = response.body()
+                if (body != null && body.success && body.statusCode == 200) {
+                    val raw = body.data?.items ?: body.data?.subjectList ?: emptyList()
+                    val recommended = raw
+                        .filter { it.hasResource && !it.isPornographic && it.subjectId != targetId }
+                        .mapNotNull { OmegaTechParser.mapSubjectToMovie(it) }
+                        .distinctBy { it.id }
+                        .take(12)
+                    if (recommended.isNotEmpty()) {
+                        cacheMovies(recommended)
+                        return@withContext Result.success(recommended)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Fallback ke kemiripan genre dari katalog cache MovieBox-pro
+        }
+
+        val target = currentMovie ?: memoryCache[movieId]
+        val pool = memoryCache.values.filter { it.id != movieId }
+        val localSimilar = if (target != null && target.genres.isNotEmpty()) {
+            val targetGenres = target.genres.map { it.lowercase() }.toSet()
+            pool.sortedByDescending { candidate ->
+                candidate.genres.count { targetGenres.contains(it.lowercase()) }
+            }.take(10)
+        } else {
+            pool.take(10)
+        }
+        Result.success(localSimilar)
+    }
+
+    fun getFeaturedMovie(): Movie? {
+        return cachedTrendingMovies.firstOrNull()
+            ?: cachedPopularMovies.firstOrNull()
+            ?: memoryCache.values.firstOrNull()
     }
 
     fun getAllMovies(): List<Movie> {
-        return memoryCache.values.toList().ifEmpty { fallbackMovies }
+        return memoryCache.values.toList()
     }
 }

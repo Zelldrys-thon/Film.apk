@@ -45,8 +45,8 @@ object AnalyticsManager {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var anonymousId: String
-    private var appVersion: String = "1.0.6"
-    private var appVersionCode: Int = 6
+    private var appVersion: String = BuildConfig.VERSION_NAME
+    private var appVersionCode: Int = BuildConfig.VERSION_CODE
 
     private var currentSessionId: String? = null
     private var sessionStartTime: Long = 0L
@@ -60,6 +60,9 @@ object AnalyticsManager {
         list.add(defaultFromConfig)
 
         // IP Wi-Fi lokal dev
+        if (!list.contains("http://192.168.18.154:3000")) {
+            list.add("http://192.168.18.154:3000")
+        }
         if (!list.contains("http://192.168.18.149:3000")) {
             list.add("http://192.168.18.149:3000")
         }
@@ -97,10 +100,10 @@ object AnalyticsManager {
         }
         anonymousId = id
 
-        // 2. Baca versi aplikasi (prioritaskan 1.0.6+ dari script ini)
+        // 2. Baca versi aplikasi langsung dari PackageInfo / BuildConfig
         val updateMgr = AppUpdateManager(appContext)
         val detectedVer = updateMgr.getLocalVersionName()
-        appVersion = if (detectedVer.isNotBlank() && detectedVer != "1.0.0") detectedVer else "1.0.6"
+        appVersion = if (detectedVer.isNotBlank() && detectedVer != "1.0.0") detectedVer else BuildConfig.VERSION_NAME
         appVersionCode = BuildConfig.VERSION_CODE
 
         // 3. Baca URL kerja terakhir jika ada

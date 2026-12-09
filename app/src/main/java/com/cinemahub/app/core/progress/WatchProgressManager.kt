@@ -2,6 +2,8 @@ package com.cinemahub.app.core.progress
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.cinemahub.app.core.auth.UserManager
+import com.cinemahub.app.core.premium.PremiumManager
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -12,7 +14,10 @@ data class WatchProgress(
     val backdropUrl: String,
     val positionMs: Long,
     val durationMs: Long,
-    val lastWatchedTimestamp: Long = System.currentTimeMillis()
+    val lastWatchedTimestamp: Long = System.currentTimeMillis(),
+    val detailPath: String = "",
+    val season: Int = 0,
+    val episode: Int = 0
 ) {
     val progressPercent: Int
         get() = if (durationMs > 0) ((positionMs * 100) / durationMs).toInt().coerceIn(1, 100) else 0
@@ -21,13 +26,26 @@ data class WatchProgress(
         get() = if (durationMs > positionMs) ((durationMs - positionMs) / 60000).coerceAtLeast(1) else 0
 }
 
+/**
+ * Smart Continue Watching Manager yang terisolasi per akun pengguna.
+ */
 object WatchProgressManager {
 
     private const val PREFS_NAME = "cinemahub_watch_progress_prefs"
-    private const val KEY_PROGRESS_LIST = "key_watch_progress_list"
+    private const val LEGACY_KEY_PROGRESS_LIST = "key_watch_progress_list"
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private fun storageKey(context: Context): String {
+        val uid = try {
+            UserManager.getInstance(context.applicationContext).getUser()?.id?.trim()
+        } catch (_: Exception) {
+            null
+        }
+        val scope = if (!uid.isNullOrBlank()) uid else "guest"
+        return "watch_progress_$scope"
     }
 
     @Synchronized
@@ -38,16 +56,17 @@ object WatchProgressManager {
         posterUrl: String,
         backdropUrl: String,
         positionMs: Long,
-        durationMs: Long
+        durationMs: Long,
+        detailPath: String = "",
+        season: Int = 0,
+        episode: Int = 0
     ) {
         if (movieId.isBlank() || positionMs < 2000) return
 
         val currentList = getAllProgress(context).toMutableList()
-        // Hapus item lama jika ada
         currentList.removeAll { it.movieId == movieId }
 
         val percent = if (durationMs > 0) (positionMs * 100 / durationMs).toInt() else 0
-        // Jika film sudah selesai (>= 92%), tidak perlu dimasukkan ke daftar lanjut menonton
         if (percent >= 92) {
             saveAll(context, currentList)
             return
@@ -60,13 +79,15 @@ object WatchProgressManager {
             backdropUrl = backdropUrl,
             positionMs = positionMs,
             durationMs = durationMs,
-            lastWatchedTimestamp = System.currentTimeMillis()
+            lastWatchedTimestamp = System.currentTimeMillis(),
+            detailPath = detailPath,
+            season = season,
+            episode = episode
         )
 
         currentList.add(0, newProgress)
-        // Batasi 20 item untuk pengguna gratis, tanpa batas (unlimited) untuk member Premium
-        val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(context)
-        val limit = if (isPrem) Int.MAX_VALUE else com.cinemahub.app.core.premium.PremiumManager.FREE_CONTINUE_WATCHING_LIMIT
+        val isPrem = PremiumManager.isPremium(context)
+        val limit = if (isPrem) Int.MAX_VALUE else PremiumManager.FREE_CONTINUE_WATCHING_LIMIT
         val trimmed = if (currentList.size > limit) currentList.take(limit) else currentList
         saveAll(context, trimmed)
     }
@@ -87,7 +108,20 @@ object WatchProgressManager {
 
     @Synchronized
     fun getAllProgress(context: Context): List<WatchProgress> {
-        val jsonStr = getPrefs(context).getString(KEY_PROGRESS_LIST, null) ?: return emptyList()
+        val prefs = getPrefs(context)
+        val key = storageKey(context)
+        var jsonStr = prefs.getString(key, null)
+
+        // Migrasi halus dari key lama
+        if (jsonStr == null) {
+            val legacy = prefs.getString(LEGACY_KEY_PROGRESS_LIST, null)
+            if (!legacy.isNullOrBlank()) {
+                prefs.edit().putString(key, legacy).apply()
+                jsonStr = legacy
+            }
+        }
+
+        if (jsonStr.isNullOrBlank()) return emptyList()
         val list = mutableListOf<WatchProgress>()
         try {
             val jsonArray = JSONArray(jsonStr)
@@ -101,7 +135,10 @@ object WatchProgressManager {
                         backdropUrl = obj.optString("backdropUrl", ""),
                         positionMs = obj.getLong("positionMs"),
                         durationMs = obj.getLong("durationMs"),
-                        lastWatchedTimestamp = obj.optLong("timestamp", System.currentTimeMillis())
+                        lastWatchedTimestamp = obj.optLong("timestamp", System.currentTimeMillis()),
+                        detailPath = obj.optString("detailPath", ""),
+                        season = obj.optInt("season", 0),
+                        episode = obj.optInt("episode", 0)
                     )
                 )
             }
@@ -122,9 +159,12 @@ object WatchProgressManager {
                 put("positionMs", item.positionMs)
                 put("durationMs", item.durationMs)
                 put("timestamp", item.lastWatchedTimestamp)
+                put("detailPath", item.detailPath)
+                put("season", item.season)
+                put("episode", item.episode)
             }
             jsonArray.put(obj)
         }
-        getPrefs(context).edit().putString(KEY_PROGRESS_LIST, jsonArray.toString()).apply()
+        getPrefs(context).edit().putString(storageKey(context), jsonArray.toString()).apply()
     }
 }

@@ -4,6 +4,7 @@
     <string name="nav_search">Pencarian</string>
     <string name="featured_title">Film Unggulan</string>
     <string name="popular_movies">Film Populer</string>
+    <string name="for_you_movies">Untukmu</string>
     <string name="latest_movies">Film Terbaru</string>
     <string name="search_hint">Cari judul film, sutradara, genre...</string>
     <string name="search_empty_title">Film Tidak Ditemukan</string>

@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Watch Party — CinemaHub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #090b0f;
+      --bg-surface: #11141b;
+      --bg-surface-alt: #161a23;
+      --bg-input: #0c0f15;
+      --border: #1f2532;
+      --border-strong: #2d3546;
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
+      --accent: #d4a13e;
+      --accent-hover: #e2b254;
+      --accent-ink: #0a0b0e;
+      --live: #22c55e;
+      --live-soft: rgba(34, 197, 94, 0.14);
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      min-height: 100vh;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 24px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .brand h1 {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--text-muted);
+    }
+
+    .dot.online { background-color: var(--live); }
+    .dot.warn { background-color: var(--accent); }
+    .dot.error { background-color: var(--danger); }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    /* Lobby Panel */
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      max-width: 900px;
+      margin: 28px auto;
+    }
+
+    .panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .panel h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .panel p.desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .input:focus { border-color: var(--accent); }
+
+    .btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-surface-alt);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:hover { border-color: var(--border-strong); }
+    .btn-accent {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+    .btn-accent:hover { background-color: var(--accent-hover); }
+    .btn-danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+
+    /* Active Room Layout */
+    .room-shell {
+      display: none;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .room-shell.active { display: grid; }
+
+    .player-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .video-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background-color: #000;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background-color: #000;
+    }
+
+    .member-lock-notice {
+      display: none;
+      padding: 8px 14px;
+      background-color: var(--bg-input);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .room-meta-bar {
+      padding: 16px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .invite-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+
+    .invite-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+    }
+
+    /* Sidebar: Members + Chat */
+    .sidebar-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .member-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .member-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .badge-host {
+      padding: 2px 7px;
+      border-radius: 4px;
+      background-color: rgba(212, 161, 62, 0.15);
+      color: var(--accent);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .chat-box {
+      display: flex;
+      flex-direction: column;
+      height: 360px;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+      margin-bottom: 12px;
+    }
+
+    .chat-item {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+
+    .chat-sender {
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-right: 6px;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .error-msg {
+      color: #fca5a5;
+      font-size: 12.5px;
+      margin-top: 8px;
+      min-height: 16px;
+    }
+
+    @media (max-width: 960px) {
+      .lobby-grid,
+      .room-shell.active {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">C</div>
+      <div>
+        <h1>CinemaHub Watch Party</h1>
+      </div>
+    </div>
+
+    <div class="status-group">
+      <div class="status-pill">
+        <span class="dot" id="connDot"></span>
+        <span id="connStatus">Menghubungkan...</span>
+      </div>
+      <div class="status-pill" id="syncPill" style="display: none;">
+        <span class="dot online" id="syncDot"></span>
+        <span id="syncStatus">Tersinkron</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- LOBBY: Buat Room atau Gabung via Kode -->
+    <section id="lobbyView" class="lobby-grid">
+      <div class="panel">
+        <h2>Buat Room Menonton</h2>
+        <p class="desc">Anda menjadi Host dengan kontrol penuh Play, Pause, dan Seek yang tersinkron ke semua anggota.</p>
+
+        <div class="field">
+          <label for="createDisplayName">Nama Tampilan</label>
+          <input class="input" type="text" id="createDisplayName" placeholder="Nama Anda (misal: Zell)" maxlength="24">
+        </div>
+        <div class="field">
+          <label for="createMovieTitle">Judul Film</label>
+          <input class="input" type="text" id="createMovieTitle" placeholder="Contoh: Avengers" maxlength="100">
+        </div>
+        <div class="field">
+          <label for="createStreamUrl">URL Video MP4 (opsional jika tes sinkronisasi)</label>
+          <input class="input" type="url" id="createStreamUrl" placeholder="https://.../video.mp4">
+        </div>
+        <button class="btn btn-accent" id="btnCreateRoom" style="width: 100%;">Buat Room &amp; Dapatkan Kode</button>
+        <div class="error-msg" id="createError"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Gabung dengan Kode Undangan</h2>
+        <p class="desc">Masukkan 6 digit kode undangan dari Host untuk menonton bersama secara real-time.</p>
+
+        <div class="field">
+          <label for="joinDisplayName">Nama Tampilan</label>
+          <input class="input" type="text" id="joinDisplayName" placeholder="Nama Anda" maxlength="24">
+        </div>
+        <div class="field">
+          <label for="joinRoomCode">Kode Undangan</label>
+          <input class="input" type="text" id="joinRoomCode" placeholder="Contoh: WP7K9M" maxlength="12" style="text-transform: uppercase; font-family: monospace; letter-spacing: 0.08em;">
+        </div>
+        <button class="btn btn-accent" id="btnJoinRoom" style="width: 100%;">Gabung ke Room</button>
+        <div class="error-msg" id="joinError"></div>
+      </div>
+    </section>
+
+    <!-- ACTIVE ROOM -->
+    <section id="roomView" class="room-shell">
+      <div class="player-card">
+        <div class="video-stage">
+          <video id="wpVideo" controls playsinline></video>
+        </div>
+
+        <div class="member-lock-notice" id="memberLockNotice">
+          <span>Mode Penonton: kontrol Play, Pause, dan Seek dikendalikan oleh Host.</span>
+          <span id="roleBadgeText" class="badge-host">MEMBER</span>
+        </div>
+
+        <div class="room-meta-bar">
+          <div>
+            <h2 id="roomMovieTitle" style="font-size: 16px; font-weight: 600;">Judul Film</h2>
+            <div style="font-size: 12px; color: var(--text-secondary); margin-top: 3px;">
+              Peran Anda: <strong id="myRoleLabel" style="color: var(--accent);">HOST</strong>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div class="invite-box">
+              <span style="font-size: 11.5px; color: var(--text-muted);">KODE</span>
+              <span class="invite-code" id="roomInviteCode">------</span>
+              <button class="btn" id="btnCopyCode" style="height: 28px; padding: 0 10px; font-size: 11.5px;">Salin</button>
+            </div>
+            <button class="btn btn-danger" id="btnLeaveRoom">Keluar Room</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="sidebar-col">
+        <div class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h2 style="margin: 0; font-size: 14px;">Anggota Room</h2>
+            <span id="memberCountBadge" style="font-size: 12px; color: var(--text-muted);">0 orang</span>
+          </div>
+          <ul class="member-list" id="memberList"></ul>
+        </div>
+
+        <div class="panel chat-box">
+          <h2 style="font-size: 14px; margin-bottom: 10px;">Chat Room</h2>
+          <div class="chat-messages" id="chatMessages"></div>
+          <form class="chat-form" id="chatForm">
+            <input class="input" type="text" id="chatInput" placeholder="Tulis pesan..." maxlength="280" autocomplete="off" style="flex: 1;">
+            <button class="btn btn-accent" type="submit">Kirim</button>
+          </form>
+          <div class="error-msg" id="chatError"></div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const CLIENT_ID_KEY = 'cinemahub_wp_client_id';
+    let clientId = localStorage.getItem(CLIENT_ID_KEY);
+    if (!clientId) {
+      clientId = 'wp_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      localStorage.setItem(CLIENT_ID_KEY, clientId);
+    }
+
+    const socket = io({
+      auth: { clientId },
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000
+    });
+
+    let activeRoomCode = null;
+    let myRole = 'MEMBER';
+    let isApplyingRemoteSync = false;
+    let serverOffsetMs = 0;
+    let heartbeatTimer = null;
+
+    const videoEl = document.getElementById('wpVideo');
+    const connDot = document.getElementById('connDot');
+    const connStatus = document.getElementById('connStatus');
+    const syncPill = document.getElementById('syncPill');
+    const syncStatus = document.getElementById('syncStatus');
+
+    function setConnectionUI(state, text) {
+      connDot.className = 'dot ' + state;
+      connStatus.textContent = text;
+    }
+
+    function updateServerClock(serverTs) {
+      if (typeof serverTs === 'number' && serverTs > 0) {
+        serverOffsetMs = serverTs - Date.now();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function applyRoleUI(role) {
+      myRole = role;
+      const isHost = role === 'HOST';
+      document.getElementById('myRoleLabel').textContent = role;
+      document.getElementById('roleBadgeText').textContent = role;
+      document.getElementById('memberLockNotice').style.display = isHost ? 'none' : 'flex';
+      videoEl.controls = true;
+    }
+
+    function applyRemotePlayback(state) {
+      updateServerClock(state.serverTimestamp);
+      isApplyingRemoteSync = true;
+      syncStatus.textContent = 'Menyelaraskan...';
+
+      const serverNow = Date.now() + serverOffsetMs;
+      const elapsed = state.isPlaying ? Math.max(0, serverNow - (state.serverTimestamp || serverNow)) : 0;
+      const targetSec = Math.max(0, ((state.positionMs || 0) + elapsed) / 1000);
+
+      if (videoEl.src && Math.abs((videoEl.currentTime || 0) - targetSec) > 0.8) {
+        try { videoEl.currentTime = targetSec; } catch (_) {}
+      }
+
+      if (state.isPlaying && videoEl.paused && videoEl.src) {
+        videoEl.play().catch(() => {});
+      } else if (!state.isPlaying && !videoEl.paused) {
+        videoEl.pause();
+      }
+
+      setTimeout(() => {
+        isApplyingRemoteSync = false;
+        syncStatus.textContent = state.isPlaying ? 'Tersinkron (Play)' : 'Tersinkron (Pause)';
+      }, 250);
+    }
+
+    function enterRoomUI(res) {
+      activeRoomCode = res.roomCode;
+      updateServerClock(res.serverTimestamp);
+      document.getElementById('lobbyView').style.display = 'none';
+      document.getElementById('roomView').classList.add('active');
+      syncPill.style.display = 'inline-flex';
+
+      document.getElementById('roomMovieTitle').textContent = res.room.movieTitle || 'Watch Party';
+      document.getElementById('roomInviteCode').textContent = res.roomCode;
+      applyRoleUI(res.role);
+      renderMembers(res.members || []);
+
+      if (res.room.streamUrl && videoEl.src !== res.room.streamUrl) {
+        videoEl.src = res.room.streamUrl;
+      }
+      applyRemotePlayback(res.room);
+
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(() => {
+        if (activeRoomCode && myRole === 'HOST' && !videoEl.paused) {
+          socket.emit('sync:state', {
+            roomCode: activeRoomCode,
+            action: 'heartbeat',
+            isPlaying: true,
+            positionMs: Math.round((videoEl.currentTime || 0) * 1000)
+          });
+        }
+      }, 4000);
+    }
+
+    function leaveRoomUI() {
+      activeRoomCode = null;
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      document.getElementById('roomView').classList.remove('active');
+      document.getElementById('lobbyView').style.display = 'grid';
+      syncPill.style.display = 'none';
+      document.getElementById('chatMessages').innerHTML = '';
+    }
+
+    function renderMembers(members) {
+      const listEl = document.getElementById('memberList');
+      document.getElementById('memberCountBadge').textContent = `${members.length} orang`;
+      listEl.innerHTML = members.map((m) => `
+        <li class="member-row">
+          <span>${escapeHtml(m.displayName)}${m.clientId === clientId ? ' (Anda)' : ''}</span>
+          ${m.role === 'HOST' ? '<span class="badge-host">HOST</span>' : '<span style="font-size:11px; color:var(--text-muted);">MEMBER</span>'}
+        </li>
+      `).join('');
+    }
+
+    function appendChatMessage(msg) {
+      const box = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.className = 'chat-item';
+      const roleTag = msg.role === 'HOST' ? '<span class="badge-host" style="margin-right:6px;">HOST</span>' : '';
+      div.innerHTML = `${roleTag}<span class="chat-sender">${escapeHtml(msg.senderName)}:</span><span>${escapeHtml(msg.message)}</span>`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // Socket connection lifecycle & auto-rejoin on reconnect
+    socket.on('connect', () => {
+      setConnectionUI('online', 'Terhubung');
+      if (activeRoomCode) {
+        socket.emit('room:join', {
+          roomCode: activeRoomCode,
+          displayName: document.getElementById('joinDisplayName').value || document.getElementById('createDisplayName').value
+        }, (res) => {
+          if (res && res.ok) enterRoomUI(res);
+        });
+      }
+    });
+
+    socket.on('disconnect', () => setConnectionUI('warn', 'Koneksi terputus...'));
+    socket.io.on('reconnect_attempt', () => setConnectionUI('warn', 'Menghubungkan ulang...'));
+    socket.on('connect_error', () => setConnectionUI('error', 'Server tidak terjangkau'));
+
+    socket.on('room:members', (data) => {
+      if (!activeRoomCode || data.roomCode !== activeRoomCode) return;
+      renderMembers(data.members || []);
+      const me = (data.members || []).find((m) => m.clientId === clientId);
+      if (me) applyRoleUI(me.role);
+    });
+
+    socket.on('room:host_changed', (data) => {
+      if (!activeRoomCode || data.roomCode !== activeRoomCode) return;
+      if (data.newHostClientId === clientId) {
+        applyRoleUI('HOST');
+      }
+      appendChatMessage({
+        senderName: 'Sistem',
+        role: 'SYSTEM',
+        message: `${data.newHostName} sekarang menjadi Host.`
+      });
+    });
+
+    socket.on('sync:state', (state) => {
+      if (!activeRoomCode || state.roomCode !== activeRoomCode) return;
+      if (myRole === 'HOST') return;
+      applyRemotePlayback(state);
+    });
+
+    socket.on('chat:message', (msg) => {
+      if (!activeRoomCode || msg.roomCode !== activeRoomCode) return;
+      appendChatMessage(msg);
+    });
+
+    // Video player event listeners (Host emits sync:state; Member reverts unauthorized local control)
+    function emitHostSync(action) {
+      if (!activeRoomCode || isApplyingRemoteSync) return;
+      if (myRole !== 'HOST') return;
+      socket.emit('sync:state', {
+        roomCode: activeRoomCode,
+        action,
+        isPlaying: !videoEl.paused,
+        positionMs: Math.round((videoEl.currentTime || 0) * 1000)
+      });
+    }
+
+    videoEl.addEventListener('play', () => emitHostSync('play'));
+    videoEl.addEventListener('pause', () => emitHostSync('pause'));
+    videoEl.addEventListener('seeked', () => emitHostSync('seek'));
+
+    // UI Actions
+    document.getElementById('btnCreateRoom').addEventListener('click', () => {
+      const errEl = document.getElementById('createError');
+      errEl.textContent = '';
+      socket.emit('room:create', {
+        displayName: document.getElementById('createDisplayName').value.trim(),
+        movieTitle: document.getElementById('createMovieTitle').value.trim() || 'Film Bioskop',
+        streamUrl: document.getElementById('createStreamUrl').value.trim()
+      }, (res) => {
+        if (res && res.ok) {
+          enterRoomUI(res);
+        } else {
+          errEl.textContent = res?.error || 'Gagal membuat room.';
+        }
+      });
+    });
+
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const errEl = document.getElementById('joinError');
+      errEl.textContent = '';
+      const roomCode = document.getElementById('joinRoomCode').value.trim().toUpperCase();
+      socket.emit('room:join', {
+        roomCode,
+        displayName: document.getElementById('joinDisplayName').value.trim()
+      }, (res) => {
+        if (res && res.ok) {
+          enterRoomUI(res);
+        } else {
+          errEl.textContent = res?.error || 'Gagal bergabung ke room.';
+        }
+      });
+    });
+
+    document.getElementById('btnLeaveRoom').addEventListener('click', () => {
+      if (!activeRoomCode) return;
+      socket.emit('room:leave', { roomCode: activeRoomCode }, () => leaveRoomUI());
+    });
+
+    document.getElementById('btnCopyCode').addEventListener('click', () => {
+      if (!activeRoomCode) return;
+      navigator.clipboard.writeText(activeRoomCode).then(() => {
+        const btn = document.getElementById('btnCopyCode');
+        btn.textContent = 'Disalin';
+        setTimeout(() => { btn.textContent = 'Salin'; }, 1500);
+      });
+    });
+
+    document.getElementById('chatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const errEl = document.getElementById('chatError');
+      const message = input.value.trim();
+      errEl.textContent = '';
+      if (!message || !activeRoomCode) return;
+
+      socket.emit('chat:send', { roomCode: activeRoomCode, message }, (res) => {
+        if (res && res.ok) {
+          input.value = '';
+        } else {
+          errEl.textContent = res?.error || 'Gagal mengirim pesan.';
+        }
+      });
+    });
+
+    // Pre-fill query parameters if launched from CinemaHub app
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('title')) document.getElementById('createMovieTitle').value = qp.get('title');
+    if (qp.get('streamUrl')) document.getElementById('createStreamUrl').value = qp.get('streamUrl');
+    if (qp.get('code')) document.getElementById('joinRoomCode').value = qp.get('code');
+  </script>
+</body>
+</html>

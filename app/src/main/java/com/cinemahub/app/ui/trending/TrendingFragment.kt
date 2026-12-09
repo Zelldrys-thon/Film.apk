@@ -91,10 +91,7 @@ class TrendingFragment : Fragment() {
     }
 
     private fun openDetail(movie: Movie) {
-        val intent = Intent(requireContext(), MovieDetailActivity::class.java).apply {
-            putExtra(MovieDetailActivity.EXTRA_MOVIE_ID, movie.id)
-        }
-        startActivity(intent)
+        com.cinemahub.app.ui.detail.MovieDetailFloatingDialog.show(parentFragmentManager, movie)
     }
 
     override fun onDestroyView() {

@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
+    android:background="@drawable/bg_cinematic_screen"
     android:orientation="vertical">
 
     <!-- Top App Bar with Back and Search Input -->
@@ -15,28 +15,28 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="16dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="12dp">
+        android:paddingVertical="12dp">
 
         <ImageButton
             android:id="@+id/btnSearchBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/bg_circular_button"
             android:contentDescription="Kembali"
-            android:padding="8dp"
+            android:padding="12dp"
             android:src="@drawable/ic_arrow_back" />
 
-        <!-- Search Bar Input Box -->
+        <!-- Search Bar Input Box (48dp height for touch ergonomics) -->
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="46dp"
-            android:layout_marginStart="12dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:background="@drawable/bg_search_input"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="4dp">
 
             <ImageView
                 android:layout_width="18dp"
@@ -49,7 +49,7 @@
                 android:id="@+id/etSearchQuery"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:background="@color/transparent"
                 android:hint="@string/search_hint"
@@ -60,15 +60,25 @@
                 android:textColorHint="@color/text_muted"
                 android:textSize="14sp" />
 
+            <ProgressBar
+                android:id="@+id/pbSearchInlineSpinner"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginStart="6dp"
+                android:indeterminateTint="@color/cinema_primary"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
             <ImageButton
                 android:id="@+id/btnClearSearch"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/clear_search"
+                android:padding="10dp"
                 android:src="@drawable/ic_clear"
                 android:visibility="gone"
-                app:tint="@color/text_muted"
+                app:tint="@color/text_secondary"
                 tools:visibility="visible" />
         </LinearLayout>
     </LinearLayout>
@@ -108,6 +118,30 @@
             android:clipToPadding="false"
             android:paddingBottom="24dp"
             tools:listitem="@layout/item_movie_search" />
+
+        <!-- Centered Loading State while Searching -->
+        <LinearLayout
+            android:id="@+id/layoutSearchLoading"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <ProgressBar
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:indeterminateTint="@color/cinema_primary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Mencari film..."
+                android:textColor="@color/text_secondary"
+                android:textSize="13.5sp" />
+        </LinearLayout>
 
         <!-- Empty State -->
         <LinearLayout
@@ -171,19 +205,21 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:gravity="center"
-                android:text="Gagal mencari film dari TMDB API. Periksa koneksi internet."
+                android:text="Gagal memuat hasil pencarian. Periksa koneksi internet Anda."
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRetrySearch"
                 android:layout_width="wrap_content"
-                android:layout_height="42dp"
+                android:layout_height="48dp"
                 android:layout_marginTop="16dp"
                 android:backgroundTint="@color/cinema_primary"
+                android:fontFamily="sans-serif-bold"
                 android:text="Coba Lagi"
+                android:textColor="@color/text_on_primary"
                 android:textSize="13sp"
-                app:cornerRadius="8dp" />
+                app:cornerRadius="12dp" />
         </LinearLayout>
 
     </FrameLayout>

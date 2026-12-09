@@ -1,6 +1,5 @@
 <resources>
     <style name="Theme.FilmAPK" parent="Theme.Material3.Dark.NoActionBar">
-        <!-- Primary brand color: Cool Blue with Dark Navy Background -->
         <item name="colorPrimary">@color/cinema_primary</item>
         <item name="colorOnPrimary">@color/text_on_primary</item>
         <item name="colorSecondary">@color/cinema_accent</item>
@@ -8,10 +7,22 @@
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="android:colorBackground">@color/bg_dark</item>
 
+        <!-- Transisi antar halaman & shared artwork -->
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowAnimationStyle">@style/CinemaWindowTransition</item>
+
         <!-- Status & Navigation Bars -->
         <item name="android:statusBarColor">@color/bg_dark</item>
         <item name="android:navigationBarColor">@color/bg_surface</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="CinemaWindowTransition" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/slide_in_right</item>
+        <item name="android:activityOpenExitAnimation">@anim/slide_out_left</item>
+        <item name="android:activityCloseEnterAnimation">@anim/slide_in_left</item>
+        <item name="android:activityCloseExitAnimation">@anim/slide_out_right</item>
     </style>
 </resources>

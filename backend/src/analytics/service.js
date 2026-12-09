@@ -1,4 +1,115 @@
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { db } = require('./db');
+
+const PROOFS_DIR = path.resolve(__dirname, '../../data/proofs');
+if (!fs.existsSync(PROOFS_DIR)) {
+  fs.mkdirSync(PROOFS_DIR, { recursive: true });
+}
+
+const CONTENT_OVERRIDE_KEY = 'dashboard_content_override';
+
+const LEGACY_VIP_PLANS = {
+  '1_MONTH': {
+    id: '1_MONTH',
+    name: 'VIP 1 Bulan',
+    duration_label: '30 Hari',
+    duration_days: 30,
+    price: 5000,
+    price_formatted: 'Rp 5.000',
+    badge: 'Hemat',
+    status: 'ACTIVE',
+    benefits: [
+      'Streaming kualitas hingga 1080p Full HD',
+      'Unduh film MP4 untuk tonton offline',
+      'Watchlist & Lanjut Menonton tanpa batas'
+    ]
+  },
+  '12_MONTHS': {
+    id: '12_MONTHS',
+    name: 'VIP 12 Bulan',
+    duration_label: '1 Tahun',
+    duration_days: 365,
+    price: 25000,
+    price_formatted: 'Rp 25.000',
+    badge: 'Populer',
+    status: 'ACTIVE',
+    benefits: [
+      'Streaming kualitas hingga 1080p Full HD',
+      'Unduh film MP4 untuk tonton offline',
+      'Watchlist & Lanjut Menonton tanpa batas'
+    ]
+  },
+  LIFETIME: {
+    id: 'LIFETIME',
+    name: 'VIP Selamanya',
+    duration_label: 'Seumur Hidup',
+    duration_days: 0,
+    price: 49000,
+    price_formatted: 'Rp 49.000',
+    badge: 'Terbaik',
+    status: 'ACTIVE',
+    benefits: [
+      'Streaming kualitas hingga 1080p Full HD',
+      'Unduh film MP4 untuk tonton offline',
+      'Watchlist & Lanjut Menonton tanpa batas'
+    ]
+  }
+};
+
+function formatRupiahServer(amount) {
+  return 'Rp ' + Number(amount || 0).toLocaleString('id-ID');
+}
+
+function mapPackageRow(row) {
+  let benefits = [];
+  try {
+    benefits = JSON.parse(row.benefits_json || '[]');
+  } catch (_) {
+    benefits = [];
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    duration_days: Number(row.duration_days),
+    duration_label: row.duration_label,
+    price: Number(row.price),
+    price_formatted: formatRupiahServer(row.price),
+    badge: row.badge || '',
+    benefits,
+    status: row.status || 'ACTIVE',
+    sort_order: Number(row.sort_order || 0)
+  };
+}
+
+function resolvePlanConfig(planType) {
+  const key = String(planType || 'VIP_30').trim().toUpperCase();
+  const row = db.prepare('SELECT * FROM vip_packages WHERE id = ?').get(key);
+  if (row) return mapPackageRow(row);
+  if (LEGACY_VIP_PLANS[key]) return LEGACY_VIP_PLANS[key];
+  const firstActive = db.prepare("SELECT * FROM vip_packages WHERE status = 'ACTIVE' ORDER BY sort_order ASC LIMIT 1").get();
+  return firstActive ? mapPackageRow(firstActive) : LEGACY_VIP_PLANS.LIFETIME;
+}
+
+function getDefaultContentOverride() {
+  return {
+    enabled: false,
+    onlineUsers: 128,
+    totalUsers: 10334,
+    newUsers: 412,
+    dau: 1840,
+    wau: 5420,
+    mau: 9280,
+    totalWatchtimeHours: 14820,
+    totalSessions: 48920,
+    totalCrashes: 4,
+    crashRate: '0.08%',
+    currentAppVersion: '1.0.6',
+    activeVipDevices: 185,
+    totalRevenue: 4625000
+  };
+}
 
 function formatDateStr(timestamp) {
   const d = new Date(timestamp);
@@ -238,11 +349,17 @@ class AnalyticsService {
     const totalCrashes = crashesRow ? crashesRow.val : 0;
     const crashRate = totalSessions > 0 ? ((totalCrashes / totalSessions) * 100).toFixed(2) : '0.00';
 
-    // 8. Current App Version
+    // 8. Total Watchtime (detik & jam dari durasi sesi/pengguna)
+    const watchtimeRow = db.prepare(`SELECT COALESCE(SUM(total_duration_sec), 0) as val FROM analytics_users WHERE 1=1 ${versionClause}`).get();
+    const totalWatchtimeSec = watchtimeRow ? watchtimeRow.val : 0;
+    const totalWatchtimeHours = Number((totalWatchtimeSec / 3600).toFixed(1));
+
+    // 9. Current App Version
     const latestVersionRow = db.prepare(`SELECT current_version FROM analytics_users WHERE 1=1 ${versionClause} ORDER BY last_seen_timestamp DESC LIMIT 1`).get();
     const currentAppVersion = latestVersionRow ? latestVersionRow.current_version : '1.0.6';
 
-    return {
+    const liveOverview = {
+      contentMode: false,
       onlineUsers,
       onlineList,
       totalUsers,
@@ -250,12 +367,101 @@ class AnalyticsService {
       dau,
       wau,
       mau,
+      totalWatchtimeSec,
+      totalWatchtimeHours,
       totalSessions,
       totalCrashes,
       crashRate: `${crashRate}%`,
       currentAppVersion,
       scope
     };
+
+    const override = this.getContentOverride();
+    if (override && override.enabled) {
+      return {
+        ...liveOverview,
+        contentMode: true,
+        onlineUsers: Number(override.onlineUsers) || 0,
+        totalUsers: Number(override.totalUsers) || 0,
+        newUsers: Number(override.newUsers) || 0,
+        dau: Number(override.dau) || 0,
+        wau: Number(override.wau) || 0,
+        mau: Number(override.mau) || 0,
+        totalWatchtimeHours: Number(override.totalWatchtimeHours) || 0,
+        totalWatchtimeSec: Math.round((Number(override.totalWatchtimeHours) || 0) * 3600),
+        totalSessions: Number(override.totalSessions) || 0,
+        totalCrashes: Number(override.totalCrashes) || 0,
+        crashRate: String(override.crashRate || '0.08%'),
+        currentAppVersion: String(override.currentAppVersion || currentAppVersion),
+        activeVipDevices: Number(override.activeVipDevices) || 0,
+        totalRevenue: Number(override.totalRevenue) || 0
+      };
+    }
+
+    return liveOverview;
+  }
+
+  /**
+   * Pengaturan Mode Konten (Edit Data Manual untuk kebutuhan konten/showcase tanpa merusak data asli)
+   */
+  getContentOverride() {
+    const defaults = getDefaultContentOverride();
+    try {
+      const row = db.prepare('SELECT value FROM developer_settings WHERE key = ?').get(CONTENT_OVERRIDE_KEY);
+      if (!row || !row.value) return defaults;
+      const parsed = JSON.parse(row.value);
+      return { ...defaults, ...parsed, enabled: Boolean(parsed.enabled) };
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  saveContentOverride(input = {}) {
+    const current = this.getContentOverride();
+    const cleanNum = (v, fallback) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    };
+
+    const next = {
+      enabled: input.enabled !== undefined ? Boolean(input.enabled) : current.enabled,
+      onlineUsers: Math.round(cleanNum(input.onlineUsers, current.onlineUsers)),
+      totalUsers: Math.round(cleanNum(input.totalUsers, current.totalUsers)),
+      newUsers: Math.round(cleanNum(input.newUsers, current.newUsers)),
+      dau: Math.round(cleanNum(input.dau, current.dau)),
+      wau: Math.round(cleanNum(input.wau, current.wau)),
+      mau: Math.round(cleanNum(input.mau, current.mau)),
+      totalWatchtimeHours: Number(cleanNum(input.totalWatchtimeHours, current.totalWatchtimeHours).toFixed(1)),
+      totalSessions: Math.round(cleanNum(input.totalSessions, current.totalSessions)),
+      totalCrashes: Math.round(cleanNum(input.totalCrashes, current.totalCrashes)),
+      crashRate: String(input.crashRate !== undefined ? input.crashRate : current.crashRate).trim().slice(0, 16) || '0.00%',
+      currentAppVersion: String(input.currentAppVersion !== undefined ? input.currentAppVersion : current.currentAppVersion).trim().slice(0, 24) || '1.0.6',
+      activeVipDevices: Math.round(cleanNum(input.activeVipDevices, current.activeVipDevices)),
+      totalRevenue: Math.round(cleanNum(input.totalRevenue, current.totalRevenue))
+    };
+
+    db.prepare(`
+      INSERT INTO developer_settings (key, value, updated_at)
+      VALUES (?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(key) DO UPDATE SET
+        value = excluded.value,
+        updated_at = CURRENT_TIMESTAMP
+    `).run(CONTENT_OVERRIDE_KEY, JSON.stringify(next));
+
+    return next;
+  }
+
+  resetContentOverride() {
+    const defaults = getDefaultContentOverride();
+    defaults.enabled = false;
+    db.prepare(`
+      INSERT INTO developer_settings (key, value, updated_at)
+      VALUES (?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(key) DO UPDATE SET
+        value = excluded.value,
+        updated_at = CURRENT_TIMESTAMP
+    `).run(CONTENT_OVERRIDE_KEY, JSON.stringify(defaults));
+    return defaults;
   }
 
   /**
@@ -269,6 +475,113 @@ class AnalyticsService {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
       dates.push(d.toISOString().slice(0, 10));
+    }
+
+    // Jika Mode Konten aktif, bentuk kurva grafik natural (pola akhir pekan, variasi organik, tanpa garis lurus kaku)
+    const override = this.getContentOverride();
+    if (override && override.enabled) {
+      const n = Math.max(1, dates.length);
+      const targetTotal = Math.max(10, Number(override.totalUsers) || 0);
+      const targetNew = Math.max(0, Number(override.newUsers) || 0);
+      const targetDau = Math.max(0, Number(override.dau) || 0);
+      const targetWau = Math.max(targetDau, Number(override.wau) || 0);
+      const targetMau = Math.max(targetWau, Number(override.mau) || 0);
+      const targetSessions = Math.max(0, Number(override.totalSessions) || 0);
+      const targetCrashes = Math.max(0, Number(override.totalCrashes) || 0);
+
+      // Deterministic pseudo-random helper [0, 1) agar grafik stabil saat auto-refresh 5 detik
+      const hashUnit = (seed) => {
+        const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+        return x - Math.floor(x);
+      };
+
+      // Bobot musiman hari (Jumat-Minggu lebih ramai penonton film)
+      const dayWeights = dates.map((dtStr, idx) => {
+        const dow = new Date(`${dtStr}T12:00:00Z`).getUTCDay(); // 0=Min, 5=Jum, 6=Sab
+        const weekendBoost = dow === 6 ? 1.24 : dow === 0 ? 1.20 : dow === 5 ? 1.12 : (dow === 2 || dow === 3 ? 0.90 : 0.96);
+        const progress = n === 1 ? 1 : idx / (n - 1);
+        const trend = 0.72 + 0.36 * Math.pow(progress, 0.85);
+        const jitter = 0.84 + 0.32 * hashUnit(idx + 17);
+        return weekendBoost * trend * jitter;
+      });
+
+      const weightSum = dayWeights.reduce((a, b) => a + b, 0) || 1;
+      const newUsersData = dayWeights.map((w) => Math.round((w / weightSum) * targetNew));
+      // Koreksi selisih pembulatan secara merata di beberapa hari terakhir agar tidak ada lonjakan di 1 titik
+      let diffNew = targetNew - newUsersData.reduce((a, b) => a + b, 0);
+      let cursor = n - 1;
+      while (diffNew !== 0 && n > 0) {
+        if (diffNew > 0) {
+          newUsersData[cursor] += 1;
+          diffNew -= 1;
+        } else if (newUsersData[cursor] > 0) {
+          newUsersData[cursor] -= 1;
+          diffNew += 1;
+        }
+        cursor = cursor > 0 ? cursor - 1 : n - 1;
+      }
+
+      const baseStartUsers = Math.max(0, targetTotal - targetNew);
+      const totalUsersGrowth = [];
+      const dauData = [];
+      const wauData = [];
+      const mauData = [];
+      const sessionsData = [];
+      const crashesData = [];
+
+      let runningTotal = baseStartUsers;
+      const lastWeight = dayWeights[n - 1] || 1;
+      const avgSessions = targetSessions / n;
+
+      for (let idx = 0; idx < n; idx++) {
+        const progress = n === 1 ? 1 : idx / (n - 1);
+        runningTotal += newUsersData[idx];
+        totalUsersGrowth.push(idx === n - 1 ? targetTotal : runningTotal);
+
+        const dow = new Date(`${dates[idx]}T12:00:00Z`).getUTCDay();
+        const dowFactor = dow === 6 ? 1.18 : dow === 0 ? 1.15 : dow === 5 ? 1.08 : (dow === 2 ? 0.91 : 0.97);
+        const dauNoise = 0.90 + 0.20 * hashUnit(idx + 53);
+        const dauTrend = 0.65 + 0.35 * Math.pow(progress, 0.9);
+        const rawDau = idx === n - 1
+          ? targetDau
+          : Math.round(targetDau * dauTrend * (dowFactor / 1.05) * dauNoise);
+        const dauVal = Math.max(0, rawDau);
+        dauData.push(dauVal);
+
+        // WAU & MAU punya kurva organik (bukan garis lurus penggaris) dan selalu >= DAU
+        const wauWave = 0.95 + 0.10 * hashUnit(idx + 101) + (dow === 0 || dow === 6 ? 0.03 : 0);
+        const wauBase = idx === n - 1
+          ? targetWau
+          : Math.round(targetWau * (0.72 + 0.28 * Math.pow(progress, 0.8)) * wauWave);
+        const wauVal = Math.max(dauVal, wauBase);
+        wauData.push(wauVal);
+
+        const mauWave = 0.97 + 0.06 * hashUnit(idx + 211);
+        const mauBase = idx === n - 1
+          ? targetMau
+          : Math.round(targetMau * (0.78 + 0.22 * Math.pow(progress, 0.75)) * mauWave);
+        mauData.push(Math.max(wauVal, mauBase));
+
+        const sessionFactor = (dayWeights[idx] / lastWeight) * (0.92 + 0.16 * hashUnit(idx + 307));
+        sessionsData.push(Math.max(0, Math.round(avgSessions * sessionFactor)));
+
+        crashesData.push(
+          idx === n - 1 && targetCrashes > 0
+            ? Math.min(targetCrashes, 1)
+            : (targetCrashes > 0 && idx % Math.max(2, Math.floor(n / Math.max(1, targetCrashes))) === 0 ? 1 : 0)
+        );
+      }
+
+      return {
+        labels: dates,
+        totalUsersGrowth,
+        newUsersData,
+        dauData,
+        wauData,
+        mauData,
+        sessionsData,
+        crashesData
+      };
     }
 
     const labels = [];
@@ -426,10 +739,67 @@ class AnalyticsService {
   }
 
   // ==========================================
-  // SISTEM LISENSI & VOUCHER PREMIUM SEUMUR HIDUP
+  // SISTEM LISENSI & VOUCHER PREMIUM (1 BULAN / 12 BULAN / SELAMANYA)
   // ==========================================
 
-  createLicense(customCode, notes) {
+  getVipPlans(includeInactive = false) {
+    const sql = includeInactive
+      ? 'SELECT * FROM vip_packages ORDER BY sort_order ASC, duration_days ASC'
+      : "SELECT * FROM vip_packages WHERE status = 'ACTIVE' ORDER BY sort_order ASC, duration_days ASC";
+    return db.prepare(sql).all().map(mapPackageRow);
+  }
+
+  upsertVipPackage({ id, name, duration_days, duration_label, price, badge, benefits, status, sort_order }) {
+    const cleanId = String(id || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    const cleanName = String(name || '').trim();
+    const days = Number(duration_days);
+    const numPrice = Number(price);
+    if (!cleanId || !cleanName || !Number.isFinite(days) || days < 0 || !Number.isFinite(numPrice) || numPrice <= 0) {
+      return { success: false, message: 'Data paket VIP tidak valid.' };
+    }
+    const label = String(duration_label || (days > 0 ? `${days} Hari` : 'Seumur Hidup')).trim();
+    const cleanStatus = status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const cleanBenefits = Array.isArray(benefits) && benefits.length > 0
+      ? benefits.map(b => String(b).trim()).filter(Boolean)
+      : [
+          'Streaming kualitas hingga 1080p Full HD',
+          'Unduh film MP4 untuk tonton offline',
+          'Watchlist & Lanjut Menonton tanpa batas'
+        ];
+
+    db.prepare(`
+      INSERT INTO vip_packages (id, name, duration_days, duration_label, price, badge, benefits_json, status, sort_order, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        duration_days = excluded.duration_days,
+        duration_label = excluded.duration_label,
+        price = excluded.price,
+        badge = excluded.badge,
+        benefits_json = excluded.benefits_json,
+        status = excluded.status,
+        sort_order = excluded.sort_order,
+        updated_at = CURRENT_TIMESTAMP
+    `).run(cleanId, cleanName, days, label, numPrice, String(badge || '').trim(), JSON.stringify(cleanBenefits), cleanStatus, Number(sort_order || 0));
+
+    return { success: true, package: mapPackageRow(db.prepare('SELECT * FROM vip_packages WHERE id = ?').get(cleanId)) };
+  }
+
+  getPaymentConfig() {
+    return {
+      bank: 'BCA',
+      account_number: process.env.BCA_ACCOUNT_NO || '0462086910',
+      account_name: process.env.BCA_ACCOUNT_NAME || 'CinemaHub Official',
+      admin_wa: process.env.ADMIN_WA_NO || '088216166515',
+      admin_wa_link: `https://wa.me/62${String(process.env.ADMIN_WA_NO || '088216166515').replace(/^0/, '')}`,
+      qris_mode: process.env.MIDTRANS_SERVER_KEY ? 'DYNAMIC_GATEWAY' : 'STATIC_MANUAL',
+      qris_dynamic_enabled: Boolean(process.env.MIDTRANS_SERVER_KEY),
+      plans: this.getVipPlans(false)
+    };
+  }
+
+  createLicense(customCode, notes, planType = 'LIFETIME') {
+    const plan = resolvePlanConfig(planType);
     let code = (customCode || '').trim().toUpperCase();
     if (!code) {
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -443,17 +813,26 @@ class AnalyticsService {
       code = `PREM-${randPart(4)}-${randPart(4)}`;
     }
 
+    const finalNotes = notes || `${plan.name} (${plan.duration_label})`;
     db.prepare(`
-      INSERT INTO premium_licenses (code, status, notes)
-      VALUES (?, 'ACTIVE', ?)
-    `).run(code, notes || 'Lisensi Seumur Hidup');
+      INSERT INTO premium_licenses (code, status, plan_type, duration_days, price, notes)
+      VALUES (?, 'ACTIVE', ?, ?, ?, ?)
+    `).run(code, plan.id, plan.duration_days, plan.price, finalNotes);
 
-    return { success: true, code, notes: notes || 'Lisensi Seumur Hidup' };
+    return {
+      success: true,
+      code,
+      plan_type: plan.id,
+      plan_name: plan.name,
+      duration_days: plan.duration_days,
+      price: plan.price,
+      notes: finalNotes
+    };
   }
 
   listLicenses() {
     return db.prepare(`
-      SELECT code, status, created_at, redeemed_by_device, redeemed_at, notes
+      SELECT code, status, plan_type, duration_days, price, created_at, redeemed_by_device, redeemed_at, notes
       FROM premium_licenses
       ORDER BY created_at DESC
     `).all();
@@ -482,13 +861,18 @@ class AnalyticsService {
       return { success: false, message: 'Kode voucher tidak valid atau tidak ditemukan.' };
     }
 
+    const plan = resolvePlanConfig(license.plan_type || 'LIFETIME');
+
     if (license.status === 'REDEEMED') {
       if (license.redeemed_by_device === cleanDeviceId) {
+        const existingDev = db.prepare('SELECT expires_at, plan_type FROM premium_devices WHERE device_id = ?').get(cleanDeviceId);
         return {
           success: true,
           message: 'Perangkat ini telah mengaktifkan kode lisensi ini sebelumnya.',
           is_premium: true,
-          status: 'ACTIVE'
+          status: 'ACTIVE',
+          plan_type: existingDev?.plan_type || plan.id,
+          expires_at: existingDev?.expires_at || 0
         };
       }
       return { success: false, message: 'Kode voucher ini sudah digunakan oleh perangkat lain.' };
@@ -497,6 +881,9 @@ class AnalyticsService {
     if (license.status !== 'ACTIVE') {
       return { success: false, message: `Kode voucher tidak dapat digunakan (Status: ${license.status}).` };
     }
+
+    const durationDays = Number(license.duration_days) || plan.duration_days || 0;
+    const expiresAt = durationDays > 0 ? Date.now() + (durationDays * 24 * 60 * 60 * 1000) : 0;
 
     // Tandai lisensi sebagai REDEEMED
     db.prepare(`
@@ -507,58 +894,126 @@ class AnalyticsService {
 
     // Aktifkan perangkat di premium_devices
     db.prepare(`
-      INSERT INTO premium_devices (device_id, is_premium, license_code, expires_at, status)
-      VALUES (?, 1, ?, 0, 'ACTIVE')
+      INSERT INTO premium_devices (device_id, is_premium, license_code, plan_type, expires_at, status)
+      VALUES (?, 1, ?, ?, ?, 'ACTIVE')
       ON CONFLICT(device_id) DO UPDATE SET
         is_premium = 1,
         license_code = excluded.license_code,
+        plan_type = excluded.plan_type,
+        expires_at = excluded.expires_at,
         status = 'ACTIVE',
         activated_at = CURRENT_TIMESTAMP
-    `).run(cleanDeviceId, cleanCode);
+    `).run(cleanDeviceId, cleanCode, plan.id, expiresAt);
 
     return {
       success: true,
-      message: 'Selamat! Kode lisensi berhasil diaktivasi. Akun Anda kini Premium Seumur Hidup.',
+      message: `Selamat! Kode lisensi berhasil diaktivasi (${plan.name} • ${plan.duration_label}).`,
       is_premium: true,
-      license_code: cleanCode
+      license_code: cleanCode,
+      plan_type: plan.id,
+      expires_at: expiresAt
     };
+  }
+
+  activateVipForDevice(deviceId, plan, licenseCode) {
+    const cleanDeviceId = String(deviceId || '').trim();
+    const now = Date.now();
+    const durationDays = Number(plan.duration_days || 0);
+    const durationMs = durationDays * 24 * 60 * 60 * 1000;
+
+    const existing = db.prepare('SELECT * FROM premium_devices WHERE device_id = ?').get(cleanDeviceId);
+    const existingExpires = Number(existing?.expires_at || 0);
+    const isCurrentlyActive = existing && existing.status === 'ACTIVE' && existing.is_premium === 1 && (existingExpires === 0 || existingExpires > now);
+
+    let vipStartedAt = now;
+    let vipExpiresAt = 0;
+
+    if (durationDays === 0) {
+      vipStartedAt = isCurrentlyActive && Number(existing.vip_started_at) > 0 ? Number(existing.vip_started_at) : now;
+      vipExpiresAt = 0;
+    } else if (isCurrentlyActive && existingExpires > now) {
+      // Perpanjangan saat VIP masih aktif: tambahkan durasi dari tanggal kedaluwarsa sebelumnya
+      vipStartedAt = Number(existing.vip_started_at) > 0 ? Number(existing.vip_started_at) : now;
+      vipExpiresAt = existingExpires + durationMs;
+    } else {
+      // Aktivasi baru atau sudah kedaluwarsa: mulai dari waktu verifikasi sekarang
+      vipStartedAt = now;
+      vipExpiresAt = now + durationMs;
+    }
+
+    db.prepare(`
+      INSERT INTO premium_devices (device_id, is_premium, license_code, plan_type, vip_started_at, expires_at, status, activated_at)
+      VALUES (?, 1, ?, ?, ?, ?, 'ACTIVE', CURRENT_TIMESTAMP)
+      ON CONFLICT(device_id) DO UPDATE SET
+        is_premium = 1,
+        license_code = excluded.license_code,
+        plan_type = excluded.plan_type,
+        vip_started_at = excluded.vip_started_at,
+        expires_at = excluded.expires_at,
+        status = 'ACTIVE',
+        activated_at = CURRENT_TIMESTAMP
+    `).run(cleanDeviceId, licenseCode, plan.id, vipStartedAt, vipExpiresAt);
+
+    return { vip_started_at: vipStartedAt, expires_at: vipExpiresAt };
   }
 
   checkDevicePremium(deviceId) {
     const cleanDeviceId = (deviceId || '').trim();
-    if (!cleanDeviceId) return { is_premium: false };
+    const serverTime = Date.now();
+    if (!cleanDeviceId) return { is_premium: false, server_time: serverTime };
 
     const device = db.prepare(`
       SELECT * FROM premium_devices WHERE device_id = ? AND status = 'ACTIVE'
     `).get(cleanDeviceId);
 
     if (device && device.is_premium === 1) {
+      const expiresAt = Number(device.expires_at) || 0;
+      if (expiresAt > 0 && serverTime > expiresAt) {
+        db.prepare(`
+          UPDATE premium_devices SET status = 'EXPIRED', is_premium = 0 WHERE device_id = ?
+        `).run(cleanDeviceId);
+        return { is_premium: false, expired: true, server_time: serverTime };
+      }
+
       return {
         is_premium: true,
         license_code: device.license_code,
+        plan_type: device.plan_type || 'VIP_30',
         activated_at: device.activated_at,
-        expires_at: device.expires_at, // 0 = seumur hidup
+        vip_started_at: Number(device.vip_started_at) || 0,
+        expires_at: expiresAt,
+        server_time: serverTime,
         status: device.status
       };
     }
 
-    return { is_premium: false };
+    return { is_premium: false, server_time: serverTime };
   }
 
-  activateDeviceManually(deviceId, notes) {
+  activateDeviceManually(deviceId, notes, planType = 'LIFETIME') {
     const cleanDeviceId = (deviceId || '').trim();
     if (!cleanDeviceId) return { success: false, message: 'Device ID tidak valid.' };
 
+    const plan = resolvePlanConfig(planType);
+    const expiresAt = plan.duration_days > 0 ? Date.now() + (plan.duration_days * 24 * 60 * 60 * 1000) : 0;
+
     db.prepare(`
-      INSERT INTO premium_devices (device_id, is_premium, license_code, expires_at, status)
-      VALUES (?, 1, 'MANUAL-ADMIN', 0, 'ACTIVE')
+      INSERT INTO premium_devices (device_id, is_premium, license_code, plan_type, expires_at, status)
+      VALUES (?, 1, 'MANUAL-ADMIN', ?, ?, 'ACTIVE')
       ON CONFLICT(device_id) DO UPDATE SET
         is_premium = 1,
+        plan_type = excluded.plan_type,
+        expires_at = excluded.expires_at,
         status = 'ACTIVE',
         activated_at = CURRENT_TIMESTAMP
-    `).run(cleanDeviceId);
+    `).run(cleanDeviceId, plan.id, expiresAt);
 
-    return { success: true, message: `Device ${cleanDeviceId} berhasil diaktifkan sebagai Premium Seumur Hidup.` };
+    return {
+      success: true,
+      plan_type: plan.id,
+      expires_at: expiresAt,
+      message: `Device ${cleanDeviceId} berhasil diaktifkan (${plan.name}).`
+    };
   }
 
   revokeDevice(deviceId) {
@@ -571,10 +1026,390 @@ class AnalyticsService {
 
   listPremiumDevices() {
     return db.prepare(`
-      SELECT device_id, is_premium, license_code, activated_at, expires_at, status
+      SELECT device_id, is_premium, license_code, plan_type, activated_at, expires_at, status
       FROM premium_devices
       ORDER BY activated_at DESC
     `).all();
+  }
+
+  // ==========================================
+  // TRANSAKSI PEMBAYARAN VIP (BCA TRANSFER / QRIS)
+  // ==========================================
+
+  logPaymentStatus(orderId, fromStatus, toStatus, actor, note = '') {
+    db.prepare(`
+      INSERT INTO payment_status_logs (order_id, from_status, to_status, actor, note)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(orderId, fromStatus, toStatus, actor, note);
+  }
+
+  createPaymentOrder({ deviceId, planType, method = 'BCA_TRANSFER' }) {
+    const cleanDeviceId = (deviceId || '').trim();
+    if (!cleanDeviceId) {
+      return { success: false, message: 'User / Device ID wajib disertakan.' };
+    }
+
+    const planKey = String(planType || '').trim().toUpperCase();
+    const pkgRow = db.prepare("SELECT * FROM vip_packages WHERE id = ? AND status = 'ACTIVE'").get(planKey);
+    const plan = pkgRow ? mapPackageRow(pkgRow) : (LEGACY_VIP_PLANS[planKey] || null);
+    if (!plan || Number(plan.price) <= 0) {
+      return { success: false, message: 'Paket VIP tidak ditemukan atau sedang tidak aktif.' };
+    }
+
+    const rawMethod = String(method || 'BCA_TRANSFER').trim().toUpperCase();
+    const hasGateway = Boolean(process.env.MIDTRANS_SERVER_KEY);
+    let cleanMethod = 'BCA_TRANSFER';
+    if (rawMethod === 'QRIS' || rawMethod === 'QRIS_STATIC' || rawMethod === 'QRIS_GATEWAY') {
+      cleanMethod = hasGateway ? 'QRIS_GATEWAY' : 'QRIS_STATIC';
+    } else if (rawMethod === 'BCA' || rawMethod === 'BCA_TRANSFER' || rawMethod === 'BCA_VA') {
+      cleanMethod = 'BCA_TRANSFER';
+    } else {
+      return { success: false, message: 'Metode pembayaran tidak didukung. Gunakan BCA Transfer atau QRIS.' };
+    }
+
+    const randHex = crypto.randomBytes(4).toString('hex').toUpperCase();
+    const orderId = `TXN-${Date.now().toString(36).toUpperCase()}-${randHex}`;
+    const expiresAt = Date.now() + 30 * 60 * 1000; // 30 menit
+    const bcaNo = process.env.BCA_ACCOUNT_NO || '0462086910';
+    const bcaName = process.env.BCA_ACCOUNT_NAME || 'CinemaHub Official';
+
+    db.prepare(`
+      INSERT INTO payment_orders (order_id, device_id, plan_type, method, amount, va_number, qris_payload, status, expires_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
+    `).run(orderId, cleanDeviceId, plan.id, cleanMethod, plan.price, cleanMethod === 'BCA_TRANSFER' ? bcaNo : null, null, expiresAt);
+
+    this.logPaymentStatus(orderId, null, 'PENDING', `USER:${cleanDeviceId}`, `Buat transaksi ${plan.name} (${cleanMethod})`);
+
+    return {
+      success: true,
+      order_id: orderId,
+      user_id: cleanDeviceId,
+      device_id: cleanDeviceId,
+      plan_type: plan.id,
+      plan_name: plan.name,
+      duration_days: plan.duration_days,
+      duration_label: plan.duration_label,
+      method: cleanMethod,
+      amount: plan.price,
+      account_number: cleanMethod === 'BCA_TRANSFER' ? bcaNo : null,
+      account_name: cleanMethod === 'BCA_TRANSFER' ? bcaName : null,
+      va_number: cleanMethod === 'BCA_TRANSFER' ? bcaNo : null,
+      qris_mode: cleanMethod === 'QRIS_GATEWAY' ? 'DYNAMIC_GATEWAY' : 'STATIC_MANUAL',
+      qris_payload: null,
+      status: 'PENDING',
+      expires_at: expiresAt,
+      server_time: Date.now()
+    };
+  }
+
+  getPaymentOrderStatus(orderId, requesterDeviceId = null) {
+    const cleanId = (orderId || '').trim();
+    if (!cleanId) return { success: false, message: 'Transaction ID tidak valid.' };
+
+    const order = db.prepare(`SELECT * FROM payment_orders WHERE order_id = ?`).get(cleanId);
+    if (!order) return { success: false, message: 'Transaksi tidak ditemukan.' };
+
+    if (requesterDeviceId && order.device_id !== requesterDeviceId) {
+      return { success: false, statusCode: 403, message: 'Akses ditolak untuk transaksi milik pengguna lain.' };
+    }
+
+    if (order.status === 'PENDING' && Date.now() > Number(order.expires_at)) {
+      db.prepare(`UPDATE payment_orders SET status = 'EXPIRED' WHERE order_id = ?`).run(cleanId);
+      this.logPaymentStatus(cleanId, 'PENDING', 'EXPIRED', 'SYSTEM', 'Invoice kedaluwarsa otomatis');
+      order.status = 'EXPIRED';
+    }
+
+    const plan = resolvePlanConfig(order.plan_type);
+    const vipStatus = order.status === 'PAID'
+      ? this.checkDevicePremium(order.device_id)
+      : { is_premium: false };
+
+    return {
+      success: true,
+      order_id: order.order_id,
+      user_id: order.device_id,
+      plan_type: order.plan_type,
+      plan_name: plan.name,
+      duration_label: plan.duration_label,
+      method: order.method,
+      amount: Number(order.amount),
+      account_number: order.method === 'BCA_TRANSFER' ? (order.va_number || process.env.BCA_ACCOUNT_NO || '0462086910') : null,
+      account_name: order.method === 'BCA_TRANSFER' ? (process.env.BCA_ACCOUNT_NAME || 'CinemaHub Official') : null,
+      va_number: order.va_number,
+      qris_mode: order.method === 'QRIS_GATEWAY' ? 'DYNAMIC_GATEWAY' : 'STATIC_MANUAL',
+      qris_payload: order.qris_payload,
+      status: order.status,
+      rejection_reason: order.rejection_reason || null,
+      expires_at: Number(order.expires_at),
+      server_time: Date.now(),
+      is_premium: !!vipStatus.is_premium,
+      vip_started_at: vipStatus.vip_started_at || 0,
+      vip_expires_at: vipStatus.expires_at || 0
+    };
+  }
+
+  submitPaymentProof({ orderId, deviceId, claimedAmount, senderName, referenceNote, fileBase64, mimeType }) {
+    const cleanId = String(orderId || '').trim();
+    const cleanDeviceId = String(deviceId || '').trim();
+    const cleanSender = String(senderName || '').trim();
+    const cleanRef = String(referenceNote || '').trim();
+    const numClaimed = Number(claimedAmount);
+
+    if (!cleanId || !cleanDeviceId) {
+      return { success: false, statusCode: 400, message: 'Transaction ID dan User ID wajib disertakan.' };
+    }
+    if (!cleanSender || cleanSender.length < 2 || cleanSender.length > 80) {
+      return { success: false, statusCode: 400, message: 'Nama pengirim wajib diisi (2–80 karakter).' };
+    }
+
+    const order = db.prepare('SELECT * FROM payment_orders WHERE order_id = ?').get(cleanId);
+    if (!order) {
+      return { success: false, statusCode: 404, message: 'Transaksi tidak ditemukan.' };
+    }
+    if (order.device_id !== cleanDeviceId) {
+      return { success: false, statusCode: 403, message: 'Transaksi ini bukan milik akun Anda.' };
+    }
+    if (order.status === 'PAID') {
+      return { success: false, statusCode: 400, message: 'Transaksi ini sudah dibayar dan diverifikasi.' };
+    }
+    if (order.status === 'REJECTED' || order.status === 'REFUNDED') {
+      return { success: false, statusCode: 400, message: `Transaksi berstatus ${order.status}, silakan buat transaksi baru.` };
+    }
+    if (order.status === 'EXPIRED' || Date.now() > Number(order.expires_at)) {
+      if (order.status === 'PENDING') {
+        db.prepare("UPDATE payment_orders SET status = 'EXPIRED' WHERE order_id = ?").run(cleanId);
+        this.logPaymentStatus(cleanId, 'PENDING', 'EXPIRED', 'SYSTEM', 'Invoice kedaluwarsa saat kirim bukti');
+      }
+      return { success: false, statusCode: 400, message: 'Invoice sudah kedaluwarsa. Silakan buat transaksi baru.' };
+    }
+
+    // Rate-limit: maksimal 3 percobaan per transaksi dan 5 per user per jam
+    if (Number(order.proof_attempts || 0) >= 3) {
+      return { success: false, statusCode: 429, message: 'Batas pengiriman bukti untuk transaksi ini (3 kali) telah tercapai.' };
+    }
+    const recentProofs = db.prepare(`
+      SELECT COUNT(*) AS cnt FROM payment_proofs
+      WHERE device_id = ? AND created_at >= datetime('now', '-1 hour')
+    `).get(cleanDeviceId).cnt;
+    if (recentProofs >= 5) {
+      return { success: false, statusCode: 429, message: 'Terlalu banyak pengiriman bukti. Coba lagi dalam 1 jam.' };
+    }
+
+    // Validasi nominal yang dimasukkan pengguna harus sesuai dengan nominal tagihan backend
+    if (!Number.isFinite(numClaimed) || numClaimed !== Number(order.amount)) {
+      return {
+        success: false,
+        statusCode: 400,
+        message: `Nominal transfer harus sesuai tagihan (${formatRupiahServer(order.amount)}).`
+      };
+    }
+
+    let savedFilePath = null;
+    let savedMime = null;
+    if (fileBase64 && typeof fileBase64 === 'string') {
+      const allowedMimes = {
+        'image/jpeg': 'jpg',
+        'image/jpg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp'
+      };
+      const cleanMime = String(mimeType || 'image/jpeg').toLowerCase().trim();
+      const ext = allowedMimes[cleanMime];
+      if (!ext) {
+        return { success: false, statusCode: 400, message: 'Format bukti harus berupa gambar JPG, PNG, atau WEBP.' };
+      }
+      const pureBase64 = fileBase64.replace(/^data:image\/\w+;base64,/, '');
+      const buf = Buffer.from(pureBase64, 'base64');
+      if (buf.length === 0 || buf.length > 2 * 1024 * 1024) {
+        return { success: false, statusCode: 400, message: 'Ukuran bukti pembayaran maksimal 2 MB.' };
+      }
+      const fileName = `proof_${cleanId}_${Date.now()}.${ext}`;
+      savedFilePath = path.join(PROOFS_DIR, fileName);
+      fs.writeFileSync(savedFilePath, buf);
+      savedMime = cleanMime;
+    }
+
+    db.prepare(`
+      INSERT INTO payment_proofs (order_id, device_id, claimed_amount, sender_name, reference_note, file_path, mime_type)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(cleanId, cleanDeviceId, numClaimed, cleanSender, cleanRef || null, savedFilePath, savedMime);
+
+    const prevStatus = order.status;
+    db.prepare(`
+      UPDATE payment_orders
+      SET status = 'WAITING_VERIFICATION', proof_attempts = COALESCE(proof_attempts, 0) + 1
+      WHERE order_id = ?
+    `).run(cleanId);
+
+    this.logPaymentStatus(cleanId, prevStatus, 'WAITING_VERIFICATION', `USER:${cleanDeviceId}`, `Bukti dikirim oleh ${cleanSender}`);
+
+    return {
+      success: true,
+      order_id: cleanId,
+      status: 'WAITING_VERIFICATION',
+      message: 'Bukti pembayaran diterima. Menunggu verifikasi admin sebelum VIP diaktifkan.'
+    };
+  }
+
+  confirmPaymentOrder(orderId, actor = 'ADMIN', gatewayTxId = null) {
+    const cleanId = (orderId || '').trim();
+    const order = db.prepare(`SELECT * FROM payment_orders WHERE order_id = ?`).get(cleanId);
+    if (!order) return { success: false, message: 'Transaksi tidak ditemukan.' };
+    if (order.status === 'PAID') {
+      return { success: true, already_paid: true, message: 'Transaksi sudah diverifikasi sebelumnya.', ...this.getPaymentOrderStatus(cleanId) };
+    }
+    if (order.status === 'REFUNDED' || order.status === 'REJECTED') {
+      return { success: false, message: `Transaksi berstatus ${order.status} tidak dapat disetujui.` };
+    }
+
+    const plan = resolvePlanConfig(order.plan_type);
+    const prevStatus = order.status;
+    db.prepare(`
+      UPDATE payment_orders
+      SET status = 'PAID', paid_at = CURRENT_TIMESTAMP, verified_by = ?, gateway_transaction_id = COALESCE(?, gateway_transaction_id)
+      WHERE order_id = ?
+    `).run(actor, gatewayTxId, cleanId);
+
+    this.logPaymentStatus(cleanId, prevStatus, 'PAID', actor, `VIP ${plan.name} diaktifkan`);
+    this.activateVipForDevice(order.device_id, plan, cleanId);
+
+    return {
+      success: true,
+      message: `Pembayaran ${cleanId} terverifikasi. VIP ${plan.name} aktif.`,
+      ...this.getPaymentOrderStatus(cleanId)
+    };
+  }
+
+  rejectPaymentOrder(orderId, reason, actor = 'ADMIN') {
+    const cleanId = String(orderId || '').trim();
+    const order = db.prepare('SELECT * FROM payment_orders WHERE order_id = ?').get(cleanId);
+    if (!order) return { success: false, message: 'Transaksi tidak ditemukan.' };
+    if (order.status === 'PAID') {
+      return { success: false, message: 'Transaksi yang sudah PAID tidak bisa ditolak; gunakan Refund jika perlu.' };
+    }
+    const cleanReason = String(reason || 'Bukti transfer atau nominal tidak sesuai.').trim();
+    const prevStatus = order.status;
+    db.prepare(`
+      UPDATE payment_orders SET status = 'REJECTED', rejection_reason = ?, verified_by = ? WHERE order_id = ?
+    `).run(cleanReason, actor, cleanId);
+    this.logPaymentStatus(cleanId, prevStatus, 'REJECTED', actor, cleanReason);
+    return { success: true, order_id: cleanId, status: 'REJECTED', message: 'Transaksi ditolak.' };
+  }
+
+  refundPaymentOrder(orderId, reason, actor = 'ADMIN') {
+    const cleanId = String(orderId || '').trim();
+    const order = db.prepare('SELECT * FROM payment_orders WHERE order_id = ?').get(cleanId);
+    if (!order) return { success: false, message: 'Transaksi tidak ditemukan.' };
+    if (order.status !== 'PAID') {
+      return { success: false, message: 'Hanya transaksi PAID yang dapat di-refund.' };
+    }
+    const cleanReason = String(reason || 'Dana dikembalikan oleh admin.').trim();
+    db.prepare(`
+      UPDATE payment_orders SET status = 'REFUNDED', rejection_reason = ?, verified_by = ? WHERE order_id = ?
+    `).run(cleanReason, actor, cleanId);
+    db.prepare(`
+      UPDATE premium_devices SET status = 'REVOKED', is_premium = 0 WHERE device_id = ? AND license_code = ?
+    `).run(order.device_id, cleanId);
+    this.logPaymentStatus(cleanId, 'PAID', 'REFUNDED', actor, cleanReason);
+    return { success: true, order_id: cleanId, status: 'REFUNDED', message: 'Transaksi direfund dan VIP dicabut.' };
+  }
+
+  processGatewayWebhook({ orderId, transactionStatus, statusCode, grossAmount, signatureKey, transactionId }) {
+    const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
+    if (!serverKey) {
+      return { success: false, statusCode: 503, message: 'Payment gateway webhook belum dikonfigurasi pada server.' };
+    }
+    if (!orderId || !signatureKey) {
+      return { success: false, statusCode: 400, message: 'order_id dan signature_key wajib ada.' };
+    }
+
+    const raw = `${orderId}${statusCode || ''}${grossAmount || ''}${serverKey}`;
+    const expectedHex = crypto.createHash('sha512').update(raw).digest('hex');
+    const sigBuf = Buffer.from(String(signatureKey).toLowerCase(), 'utf8');
+    const expBuf = Buffer.from(expectedHex.toLowerCase(), 'utf8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return { success: false, statusCode: 403, message: 'Invalid webhook signature.' };
+    }
+
+    const order = db.prepare('SELECT * FROM payment_orders WHERE order_id = ?').get(orderId);
+    if (!order) {
+      return { success: false, statusCode: 404, message: 'Transaksi tidak ditemukan.' };
+    }
+
+    const numGross = Number(grossAmount);
+    if (!Number.isFinite(numGross) || Math.round(numGross) !== Number(order.amount)) {
+      return { success: false, statusCode: 400, message: 'Nominal webhook tidak sesuai dengan tagihan transaksi.' };
+    }
+
+    const eventKey = `${orderId}:${transactionStatus}:${transactionId || ''}`;
+    const alreadyProcessed = db.prepare('SELECT 1 FROM gateway_webhook_events WHERE event_key = ?').get(eventKey);
+    if (alreadyProcessed) {
+      return { success: true, idempotent: true, status: order.status };
+    }
+
+    db.prepare(`
+      INSERT INTO gateway_webhook_events (event_key, order_id, gateway_status) VALUES (?, ?, ?)
+    `).run(eventKey, orderId, String(transactionStatus || ''));
+
+    if (['settlement', 'capture', 'PAID'].includes(transactionStatus)) {
+      return this.confirmPaymentOrder(orderId, 'GATEWAY_WEBHOOK', transactionId || null);
+    }
+    if (transactionStatus === 'expire') {
+      db.prepare("UPDATE payment_orders SET status = 'EXPIRED' WHERE order_id = ? AND status != 'PAID'").run(orderId);
+      this.logPaymentStatus(orderId, order.status, 'EXPIRED', 'GATEWAY_WEBHOOK', 'Kedaluwarsa dari gateway');
+      return { success: true, status: 'EXPIRED' };
+    }
+    if (['deny', 'cancel'].includes(transactionStatus)) {
+      db.prepare("UPDATE payment_orders SET status = 'REJECTED' WHERE order_id = ? AND status != 'PAID'").run(orderId);
+      this.logPaymentStatus(orderId, order.status, 'REJECTED', 'GATEWAY_WEBHOOK', `Status gateway: ${transactionStatus}`);
+      return { success: true, status: 'REJECTED' };
+    }
+
+    return { success: true, status: order.status };
+  }
+
+  getPaymentProofFile(proofId) {
+    const row = db.prepare('SELECT * FROM payment_proofs WHERE id = ?').get(Number(proofId));
+    if (!row || !row.file_path || !fs.existsSync(row.file_path)) return null;
+    return row;
+  }
+
+  listPaymentOrders(limit = 50) {
+    const orders = db.prepare(`
+      SELECT order_id, device_id, plan_type, method, amount, va_number, status, expires_at, paid_at, verified_by, rejection_reason, proof_attempts, created_at
+      FROM payment_orders
+      ORDER BY created_at DESC
+      LIMIT ?
+    `).all(limit);
+
+    const getProofs = db.prepare(`
+      SELECT id, claimed_amount, sender_name, reference_note, file_path, mime_type, created_at
+      FROM payment_proofs WHERE order_id = ? ORDER BY created_at DESC
+    `);
+
+    return orders.map(o => ({
+      ...o,
+      proofs: getProofs.all(o.order_id).map(p => ({
+        id: p.id,
+        claimed_amount: p.claimed_amount,
+        sender_name: p.sender_name,
+        reference_note: p.reference_note,
+        has_file: Boolean(p.file_path),
+        created_at: p.created_at
+      }))
+    }));
+  }
+
+  listUserTransactions(deviceId, limit = 20) {
+    const cleanDeviceId = String(deviceId || '').trim();
+    if (!cleanDeviceId) return [];
+    return db.prepare(`
+      SELECT order_id, plan_type, method, amount, status, rejection_reason, expires_at, paid_at, created_at
+      FROM payment_orders
+      WHERE device_id = ?
+      ORDER BY created_at DESC
+      LIMIT ?
+    `).all(cleanDeviceId, limit);
   }
 }
 

@@ -2,20 +2,23 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="90dp"
+    android:layout_width="100dp"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="12dp"
+    android:layout_marginEnd="14dp"
     android:gravity="center_horizontal"
     android:orientation="vertical">
 
     <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/ivCastAvatar"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
+        android:layout_width="80dp"
+        android:layout_height="80dp"
         android:background="@drawable/placeholder_avatar"
         android:contentDescription="@null"
+        android:padding="1.5dp"
         android:scaleType="centerCrop"
-        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full" />
+        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full"
+        app:strokeColor="#30FFFFFF"
+        app:strokeWidth="1dp" />
 
     <TextView
         android:id="@+id/tvCastName"
@@ -23,12 +26,12 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
         android:gravity="center"
         android:maxLines="2"
         android:textColor="@color/text_primary"
-        android:textSize="11sp"
-        android:textStyle="bold"
-        tools:text="Timothée Chalamet" />
+        android:textSize="11.5sp"
+        tools:text="Russell Crowe" />
 
     <TextView
         android:id="@+id/tvCastRole"
@@ -39,7 +42,7 @@
         android:gravity="center"
         android:maxLines="1"
         android:textColor="@color/text_muted"
-        android:textSize="10sp"
-        tools:text="Paul Atreides" />
+        android:textSize="10.5sp"
+        tools:text="Noah" />
 
 </LinearLayout>

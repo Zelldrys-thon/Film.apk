@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cardHeroSlide"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/hero_banner_height"
+    android:clickable="true"
+    android:focusable="true">
+
+    <ImageView
+        android:id="@+id/ivHeroBackdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/placeholder_backdrop"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:transitionName="shared_movie_backdrop" />
+
+    <!-- Soft top vignette for header legibility -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="88dp"
+        android:layout_gravity="top"
+        android:background="@drawable/bg_hero_top_scrim" />
+
+    <!-- Deep Netflix-style multi-stop fade into #080A10 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="245dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_hero_netflix_scrim" />
+
+    <!-- Bottom Content Area -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:paddingHorizontal="18dp"
+        android:paddingBottom="16dp">
+
+        <!-- Compact Series / Film Tag + Metadata -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvHeroTag"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-black"
+                android:letterSpacing="0.14"
+                android:text="FILM PILIHAN"
+                android:textColor="@color/cinema_primary"
+                android:textSize="10.5sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="6dp"
+                android:text="•"
+                android:textColor="#99FFFFFF"
+                android:textSize="11sp" />
+
+            <ImageView
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_marginEnd="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_star"
+                app:tint="@color/vip_gold" />
+
+            <TextView
+                android:id="@+id/tvHeroRating"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:textColor="@color/vip_gold"
+                android:textSize="11.5sp"
+                tools:text="8.6" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="6dp"
+                android:text="•"
+                android:textColor="#99FFFFFF"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/tvHeroYear"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#D6DCE8"
+                android:textSize="11.5sp"
+                tools:text="2025" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvHeroTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-black"
+            android:maxLines="2"
+            android:shadowColor="#E6000000"
+            android:shadowDx="0"
+            android:shadowDy="2"
+            android:shadowRadius="8"
+            android:textColor="#FFFFFFFF"
+            android:textSize="25sp"
+            tools:text="Stranger Things" />
+
+        <TextView
+            android:id="@+id/tvHeroOverview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:lineSpacingExtra="2dp"
+            android:maxLines="2"
+            android:textColor="#CCD6E4"
+            android:textSize="12.5sp"
+            tools:text="Kisah sinematik beresolusi tinggi siap diputar langsung di perangkat Anda." />
+
+        <TextView
+            android:id="@+id/tvHeroGenre"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#9AA6BA"
+            android:textSize="11.5sp"
+            tools:text="Sci-Fi • Thriller • Drama" />
+
+        <!-- Netflix-Style Crisp Action Row: Solid White Play + Translucent Detail -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnHeroWatch"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginEnd="10dp"
+                android:backgroundTint="#FFFFFF"
+                android:fontFamily="sans-serif-bold"
+                android:minWidth="128dp"
+                android:paddingHorizontal="20dp"
+                android:text="Putar"
+                android:textAllCaps="false"
+                android:textColor="#080A10"
+                android:textSize="14sp"
+                app:cornerRadius="8dp"
+                app:icon="@drawable/ic_play"
+                app:iconGravity="textStart"
+                app:iconPadding="6dp"
+                app:iconSize="18dp"
+                app:iconTint="#080A10" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnHeroDetail"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:backgroundTint="#99141926"
+                android:fontFamily="sans-serif-medium"
+                android:minWidth="118dp"
+                android:paddingHorizontal="18dp"
+                android:text="Detail"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="13.5sp"
+                app:cornerRadius="8dp"
+                app:strokeColor="#48FFFFFF"
+                app:strokeWidth="1dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

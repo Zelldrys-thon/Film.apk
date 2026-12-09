@@ -8,19 +8,30 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.viewModels
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import com.cinemahub.app.R
+import com.cinemahub.app.core.download.VideoDownloadManager
+import com.cinemahub.app.core.premium.PremiumManager
+import com.cinemahub.app.core.progress.WatchProgressManager
+import com.cinemahub.app.core.ui.AmbientColorHelper
 import com.cinemahub.app.core.ui.CinemaAnimations
+import com.cinemahub.app.core.ui.CinemaCarouselHelper
+import com.cinemahub.app.core.wishlist.WishlistManager
 import com.cinemahub.app.data.model.Movie
+import com.cinemahub.app.data.model.StreamResponse
+import com.cinemahub.app.data.model.VideoQualityStream
+import com.cinemahub.app.data.repository.StreamRepository
 import com.cinemahub.app.databinding.ActivityMovieDetailBinding
 import com.cinemahub.app.ui.adapter.CastAdapter
-import com.cinemahub.app.ui.viewmodel.DetailViewModel
-import androidx.lifecycle.lifecycleScope
-import com.cinemahub.app.data.repository.StreamRepository
+import com.cinemahub.app.ui.adapter.MovieCardAdapter
 import com.cinemahub.app.ui.player.PlayerActivity
+import com.cinemahub.app.ui.premium.PremiumBottomSheetFragment
+import com.cinemahub.app.ui.viewmodel.DetailViewModel
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -28,18 +39,30 @@ class MovieDetailActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_MOVIE_ID = "extra_movie_id"
+        const val EXTRA_DETAIL_PATH = "extra_detail_path"
+        const val EXTRA_MOVIE_TITLE = "extra_movie_title"
         const val EXTRA_START_POSITION_MS = "extra_start_position_ms"
+        const val EXTRA_SEASON = "extra_season"
+        const val EXTRA_EPISODE = "extra_episode"
     }
 
     private lateinit var binding: ActivityMovieDetailBinding
     private val viewModel: DetailViewModel by viewModels()
 
     private var currentMovieId: String? = null
+    private var initialDetailPath: String? = null
+    private var initialTitleHint: String? = null
     private var currentTrailerKey: String? = null
+    private var currentTrailerUrl: String? = null
     private var currentMovie: Movie? = null
     private var startPositionMs: Long = 0L
-    private var similarAdapter: com.cinemahub.app.ui.adapter.MovieCardAdapter? = null
-    private val wishlistManager by lazy { com.cinemahub.app.core.wishlist.WishlistManager.getInstance(this) }
+
+    // State Season & Episode (0/0 untuk Film; >= 1 untuk Serial TV)
+    private var selectedSeason: Int = 0
+    private var selectedEpisode: Int = 0
+
+    private var similarAdapter: MovieCardAdapter? = null
+    private val wishlistManager by lazy { WishlistManager.getInstance(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +70,11 @@ class MovieDetailActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         currentMovieId = intent.getStringExtra(EXTRA_MOVIE_ID)
+        initialDetailPath = intent.getStringExtra(EXTRA_DETAIL_PATH)
+        initialTitleHint = intent.getStringExtra(EXTRA_MOVIE_TITLE)
+        selectedSeason = intent.getIntExtra(EXTRA_SEASON, 0)
+        selectedEpisode = intent.getIntExtra(EXTRA_EPISODE, 0)
+
         if (currentMovieId.isNullOrEmpty()) {
             Toast.makeText(this, "Film tidak ditemukan", Toast.LENGTH_SHORT).show()
             finish()
@@ -54,8 +82,14 @@ class MovieDetailActivity : AppCompatActivity() {
         }
 
         startPositionMs = intent.getLongExtra(EXTRA_START_POSITION_MS, 0L)
-        if (startPositionMs == 0L) {
-            startPositionMs = com.cinemahub.app.core.progress.WatchProgressManager.getProgress(this, currentMovieId ?: "")?.positionMs ?: 0L
+        val savedProgress = WatchProgressManager.getProgress(this, currentMovieId ?: "")
+        if (savedProgress != null) {
+            if (startPositionMs == 0L) startPositionMs = savedProgress.positionMs
+            if (initialDetailPath.isNullOrBlank() && savedProgress.detailPath.isNotBlank()) {
+                initialDetailPath = savedProgress.detailPath
+            }
+            if (selectedSeason == 0 && savedProgress.season > 0) selectedSeason = savedProgress.season
+            if (selectedEpisode == 0 && savedProgress.episode > 0) selectedEpisode = savedProgress.episode
         }
 
         setupListeners()
@@ -63,7 +97,9 @@ class MovieDetailActivity : AppCompatActivity() {
         updateWatchButtonLabel()
         CinemaAnimations.animatePageReveal(binding.root, 260L)
 
-        currentMovieId?.let { viewModel.loadMovie(it) }
+        currentMovieId?.let {
+            viewModel.loadMovie(it, initialDetailPath, initialTitleHint)
+        }
     }
 
     override fun onResume() {
@@ -72,15 +108,32 @@ class MovieDetailActivity : AppCompatActivity() {
     }
 
     private fun updateWatchButtonLabel() {
-        val id = currentMovieId ?: return
-        val progress = com.cinemahub.app.core.progress.WatchProgressManager.getProgress(this, id)
-        if (progress != null && progress.positionMs > 2000) {
+        val id = currentMovie?.id ?: currentMovieId ?: return
+        val progress = WatchProgressManager.getProgress(this, id)
+        val movie = currentMovie
+        val epPrefix = if (movie?.isSeries == true && selectedSeason > 0 && selectedEpisode > 0) {
+            "S${selectedSeason}E${selectedEpisode} • "
+        } else {
+            ""
+        }
+
+        if (progress != null && progress.positionMs > 2000 &&
+            progress.season == selectedSeason && progress.episode == selectedEpisode
+        ) {
             startPositionMs = progress.positionMs
             val remainMin = progress.remainingMinutes
-            binding.btnWatchMovie.text = if (remainMin > 0) "Lanjutkan Menonton (${remainMin}m)" else "Lanjutkan Menonton"
+            binding.btnWatchMovie.text = if (remainMin > 0) {
+                "${epPrefix}Lanjutkan (${remainMin}m)"
+            } else {
+                "${epPrefix}Lanjutkan Menonton"
+            }
         } else {
             startPositionMs = 0L
-            binding.btnWatchMovie.text = getString(R.string.btn_watch)
+            binding.btnWatchMovie.text = if (epPrefix.isNotEmpty()) {
+                "Tonton S${selectedSeason}E${selectedEpisode}"
+            } else {
+                getString(R.string.btn_watch)
+            }
         }
     }
 
@@ -88,6 +141,7 @@ class MovieDetailActivity : AppCompatActivity() {
         CinemaAnimations.attachPressEffect(binding.btnBack, 0.92f)
         CinemaAnimations.attachPressEffect(binding.btnWishlist, 0.92f)
         CinemaAnimations.attachPressEffect(binding.btnWatchMovie, 0.97f)
+        CinemaAnimations.attachPressEffect(binding.btnDownloadMovie, 0.97f)
         CinemaAnimations.attachPressEffect(binding.btnWatchTrailer, 0.97f)
 
         binding.btnBack.setOnClickListener {
@@ -98,21 +152,21 @@ class MovieDetailActivity : AppCompatActivity() {
             val movie = currentMovie
             if (movie != null) {
                 when (wishlistManager.toggleWishlistWithStatus(movie)) {
-                    com.cinemahub.app.core.wishlist.WishlistManager.ToggleResult.ADDED -> {
+                    WishlistManager.ToggleResult.ADDED -> {
                         updateWishlistIcon(true)
                         Toast.makeText(this, "Ditambahkan ke Wishlist Profil", Toast.LENGTH_SHORT).show()
                     }
-                    com.cinemahub.app.core.wishlist.WishlistManager.ToggleResult.REMOVED -> {
+                    WishlistManager.ToggleResult.REMOVED -> {
                         updateWishlistIcon(false)
                         Toast.makeText(this, "Dihapus dari Wishlist Profil", Toast.LENGTH_SHORT).show()
                     }
-                    com.cinemahub.app.core.wishlist.WishlistManager.ToggleResult.LIMIT_REACHED -> {
-                        androidx.appcompat.app.AlertDialog.Builder(this)
-                            .setTitle("📌 Batas Watchlist Tercapai")
-                            .setMessage("Pengguna gratis dibatasi maksimal 30 film di Wishlist.\n\nUpgrade ke CinemaHub VIP Seumur Hidup hanya Rp 10.000 untuk menikmati Watchlist & Riwayat tanpa batas!")
-                            .setPositiveButton("Upgrade VIP") { _, _ ->
-                                com.cinemahub.app.ui.premium.PremiumBottomSheetFragment.newInstance()
-                                    .show(supportFragmentManager, com.cinemahub.app.ui.premium.PremiumBottomSheetFragment.TAG)
+                    WishlistManager.ToggleResult.LIMIT_REACHED -> {
+                        AlertDialog.Builder(this)
+                            .setTitle("Batas Watchlist Tercapai")
+                            .setMessage("Pengguna gratis dibatasi maksimal 30 film di Wishlist.\n\nUpgrade ke CinemaHub VIP (mulai Rp 5.000) untuk menikmati Watchlist, Unduh Offline, dan Streaming 1080p tanpa batas.")
+                            .setPositiveButton("Lihat Paket VIP") { _, _ ->
+                                PremiumBottomSheetFragment.newInstance()
+                                    .show(supportFragmentManager, PremiumBottomSheetFragment.TAG)
                             }
                             .setNegativeButton("Nanti", null)
                             .show()
@@ -122,66 +176,272 @@ class MovieDetailActivity : AppCompatActivity() {
         }
 
         binding.btnRetryDetail.setOnClickListener {
-            currentMovieId?.let { viewModel.loadMovie(it) }
+            currentMovieId?.let { viewModel.loadMovie(it, initialDetailPath, initialTitleHint) }
+        }
+
+        binding.btnSelectSeason.setOnClickListener {
+            showSeasonPickerDialog()
+        }
+
+        binding.btnSelectEpisode.setOnClickListener {
+            showEpisodePickerDialog()
         }
 
         binding.btnWatchMovie.setOnClickListener {
             val movie = currentMovie ?: return@setOnClickListener
+            fetchStreamAndExecute(movie, forDownload = false)
+        }
 
-            // Cek cache stream instan terlebih dahulu (hasil background prefetch -> 0ms lag!)
-            val cachedStream = StreamRepository.getCachedStreamServers(movie.id, movie.title)
-            if (cachedStream != null && cachedStream.servers.isNotEmpty()) {
-                launchPlayer(movie, cachedStream)
+        binding.btnDownloadMovie.setOnClickListener {
+            val movie = currentMovie ?: return@setOnClickListener
+            if (!PremiumManager.isPremium(this)) {
+                showVipDownloadRequiredDialog {
+                    fetchStreamAndExecute(movie, forDownload = true)
+                }
                 return@setOnClickListener
             }
-
-            binding.btnWatchMovie.isEnabled = false
-            binding.btnWatchMovie.text = "Menyiapkan Stream..."
-            binding.pbDetailLoading.visibility = View.VISIBLE
-
-            lifecycleScope.launch {
-                try {
-                    val streamResponse = StreamRepository.getStreamServers(
-                        title = movie.title,
-                        year = movie.releaseYear,
-                        tmdbId = movie.id
-                    )
-
-                    binding.pbDetailLoading.visibility = View.GONE
-                    binding.btnWatchMovie.isEnabled = true
-                    updateWatchButtonLabel()
-
-                    if (streamResponse.servers.isNotEmpty()) {
-                        launchPlayer(movie, streamResponse)
-                    } else {
-                        Toast.makeText(
-                            this@MovieDetailActivity,
-                            "Server video belum tersedia untuk film ini",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                } catch (e: Exception) {
-                    binding.pbDetailLoading.visibility = View.GONE
-                    binding.btnWatchMovie.isEnabled = true
-                    updateWatchButtonLabel()
-                    Toast.makeText(
-                        this@MovieDetailActivity,
-                        "Gagal menghubungkan ke server video",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
+            fetchStreamAndExecute(movie, forDownload = true)
         }
 
         binding.btnWatchTrailer.setOnClickListener {
-            val key = currentTrailerKey
-            if (!key.isNullOrEmpty()) {
-                val youtubeIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$key"))
-                startActivity(youtubeIntent)
-            } else {
-                Toast.makeText(this, "Trailer tidak tersedia untuk film ini", Toast.LENGTH_SHORT).show()
+            val directTrailer = currentTrailerUrl
+            val ytKey = currentTrailerKey
+            val movie = currentMovie
+            when {
+                !directTrailer.isNullOrBlank() && movie != null -> {
+                    val trailerStream = StreamResponse(
+                        success = true,
+                        statusCode = 200,
+                        source = "OmegaTech Trailer",
+                        subjectId = movie.id,
+                        detailPath = movie.detailPath,
+                        title = "${movie.title} (Trailer)",
+                        primaryStreamUrl = directTrailer,
+                        primaryStreamType = "mp4",
+                        bestQualityUrl = directTrailer,
+                        qualities = listOf(
+                            VideoQualityStream(
+                                quality = "Trailer",
+                                resolution = 480,
+                                format = "mp4",
+                                streamUrl = directTrailer,
+                                downloadUrl = directTrailer
+                            )
+                        )
+                    )
+                    launchPlayer(movie, trailerStream, isTrailer = true)
+                }
+                !ytKey.isNullOrBlank() -> {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$ytKey")))
+                }
+                else -> {
+                    Toast.makeText(this, "Trailer tidak tersedia untuk tayangan ini", Toast.LENGTH_SHORT).show()
+                }
             }
         }
+    }
+
+    private fun fetchStreamAndExecute(movie: Movie, forDownload: Boolean) {
+        val se = if (movie.isSeries) selectedSeason.coerceAtLeast(1) else 0
+        val ep = if (movie.isSeries) selectedEpisode.coerceAtLeast(1) else 0
+
+        if (movie.detailPath.isBlank() && movie.title.isBlank()) {
+            Toast.makeText(this, "Data film belum lengkap. Silakan buka ulang dari katalog.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val cached = StreamRepository.getCachedStream(movie.id, movie.detailPath, se, ep, movie.title)
+        if (cached != null && cached.hasPlayableStream()) {
+            if (forDownload) {
+                showDownloadQualityDialog(movie, cached, se, ep)
+            } else {
+                launchPlayer(movie, cached)
+            }
+            return
+        }
+
+        setActionButtonsBusy(true, if (forDownload) "Memuat Opsi Unduhan..." else "Menyiapkan Video...")
+
+        lifecycleScope.launch {
+            try {
+                val streamResponse = StreamRepository.getStreamForMedia(
+                    subjectId = movie.id,
+                    detailPath = movie.detailPath,
+                    season = se,
+                    episode = ep,
+                    title = movie.title,
+                    year = movie.releaseYear
+                )
+
+                setActionButtonsBusy(false)
+
+                if (streamResponse.hasPlayableStream()) {
+                    if (forDownload) {
+                        showDownloadQualityDialog(movie, streamResponse, se, ep)
+                    } else {
+                        launchPlayer(movie, streamResponse)
+                    }
+                } else {
+                    showStreamUnavailableDialog(
+                        streamResponse.message ?: "Sumber video belum tersedia untuk tayangan ini."
+                    )
+                }
+            } catch (e: Exception) {
+                setActionButtonsBusy(false)
+                showStreamUnavailableDialog(
+                    "Gagal menghubungi server streaming: ${e.localizedMessage ?: "Periksa koneksi internet Anda."}"
+                )
+            }
+        }
+    }
+
+    private fun setActionButtonsBusy(busy: Boolean, label: String = "") {
+        binding.pbDetailLoading.visibility = if (busy) View.VISIBLE else View.GONE
+        binding.btnWatchMovie.isEnabled = !busy
+        binding.btnDownloadMovie.isEnabled = !busy
+        if (busy && label.isNotBlank()) {
+            binding.btnWatchMovie.text = label
+        } else {
+            updateWatchButtonLabel()
+        }
+    }
+
+    private fun showStreamUnavailableDialog(message: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Stream Tidak Tersedia")
+            .setMessage(message)
+            .setPositiveButton("Mengerti", null)
+            .show()
+    }
+
+    private fun showVipDownloadRequiredDialog(onUnlocked: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle("Fitur Unduh Eksklusif VIP")
+            .setMessage("Unduh film & serial MP4 untuk ditonton offline khusus untuk member CinemaHub VIP.\n\nTersedia pilihan paket 1 Bulan, 12 Bulan, hingga Selamanya mulai Rp 5.000.")
+            .setPositiveButton("Upgrade VIP") { _, _ ->
+                PremiumBottomSheetFragment.newInstance {
+                    onUnlocked()
+                }.show(supportFragmentManager, PremiumBottomSheetFragment.TAG)
+            }
+            .setNegativeButton("Nanti", null)
+            .show()
+    }
+
+    private fun showDownloadQualityDialog(
+        movie: Movie,
+        streamResponse: StreamResponse,
+        season: Int,
+        episode: Int
+    ) {
+        if (!PremiumManager.isPremium(this)) {
+            showVipDownloadRequiredDialog {
+                showDownloadQualityDialog(movie, streamResponse, season, episode)
+            }
+            return
+        }
+
+        val qualities = streamResponse.qualities
+        if (qualities.isEmpty()) {
+            showStreamUnavailableDialog("Tidak ada pilihan kualitas unduhan untuk tayangan ini.")
+            return
+        }
+
+        val labels = qualities.map { q -> "⬇ ${q.displayLabel()}" }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Pilih Kualitas Unduhan MP4 (VIP)")
+            .setItems(labels) { _, which ->
+                val chosen = qualities[which]
+                val result = VideoDownloadManager.enqueueDownload(
+                    context = this,
+                    title = movie.title,
+                    qualityStream = chosen,
+                    season = season,
+                    episode = episode
+                )
+                Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun showSeasonPickerDialog() {
+        val seasons = currentMovie?.seasons.orEmpty()
+        if (seasons.isEmpty()) return
+
+        val labels = seasons.map { "Season ${it.seasonNumber} (${it.episodeCount} Episode)" }.toTypedArray()
+        val checked = seasons.indexOfFirst { it.seasonNumber == selectedSeason }.coerceAtLeast(0)
+
+        AlertDialog.Builder(this)
+            .setTitle("Pilih Season")
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                val chosen = seasons[which]
+                selectedSeason = chosen.seasonNumber
+                selectedEpisode = 1
+                updateSeriesSelectorUI()
+                updateWatchButtonLabel()
+                prefetchCurrentSelection()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun showEpisodePickerDialog() {
+        val seasonObj = currentMovie?.seasons?.firstOrNull { it.seasonNumber == selectedSeason } ?: return
+        val epCount = seasonObj.episodeCount.coerceAtLeast(1)
+        val labels = (1..epCount).map { "Episode $it" }.toTypedArray()
+        val checked = (selectedEpisode - 1).coerceIn(0, epCount - 1)
+
+        AlertDialog.Builder(this)
+            .setTitle("Pilih Episode (Season $selectedSeason)")
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                selectedEpisode = which + 1
+                updateSeriesSelectorUI()
+                updateWatchButtonLabel()
+                prefetchCurrentSelection()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun updateSeriesSelectorUI() {
+        val movie = currentMovie
+        if (movie != null && movie.isSeries && movie.seasons.isNotEmpty()) {
+            if (selectedSeason <= 0 || movie.seasons.none { it.seasonNumber == selectedSeason }) {
+                selectedSeason = movie.seasons.first().seasonNumber
+            }
+            val currentSeasonObj = movie.seasons.first { it.seasonNumber == selectedSeason }
+            if (selectedEpisode <= 0 || selectedEpisode > currentSeasonObj.episodeCount) {
+                selectedEpisode = 1
+            }
+
+            binding.layoutSeriesSelector.visibility = View.VISIBLE
+            binding.tvSelectedEpisodeInfo.text =
+                "Serial TV • Season $selectedSeason • Episode $selectedEpisode dari ${currentSeasonObj.episodeCount}"
+            binding.btnSelectSeason.text = "Season $selectedSeason ▾"
+            binding.btnSelectEpisode.text = "Episode $selectedEpisode ▾"
+        } else {
+            selectedSeason = 0
+            selectedEpisode = 0
+            binding.layoutSeriesSelector.visibility = View.GONE
+        }
+    }
+
+    private fun prefetchCurrentSelection() {
+        val movie = currentMovie ?: return
+        if (movie.detailPath.isBlank() && movie.title.isBlank()) return
+        val se = if (movie.isSeries) selectedSeason.coerceAtLeast(1) else 0
+        val ep = if (movie.isSeries) selectedEpisode.coerceAtLeast(1) else 0
+        StreamRepository.prefetchStream(
+            title = movie.title,
+            subjectId = movie.id,
+            detailPath = movie.detailPath,
+            season = se,
+            episode = ep,
+            year = movie.releaseYear
+        )
     }
 
     private fun observeViewModel() {
@@ -208,9 +468,11 @@ class MovieDetailActivity : AppCompatActivity() {
             if (list.isNotEmpty()) {
                 binding.layoutSimilarMovies.visibility = View.VISIBLE
                 if (similarAdapter == null) {
-                    similarAdapter = com.cinemahub.app.ui.adapter.MovieCardAdapter(list) { similarMovie ->
+                    similarAdapter = MovieCardAdapter(list) { similarMovie ->
                         val intent = Intent(this@MovieDetailActivity, MovieDetailActivity::class.java).apply {
                             putExtra(EXTRA_MOVIE_ID, similarMovie.id)
+                            putExtra(EXTRA_DETAIL_PATH, similarMovie.detailPath)
+                            putExtra(EXTRA_MOVIE_TITLE, similarMovie.title)
                         }
                         startActivity(intent)
                         @Suppress("DEPRECATION")
@@ -223,6 +485,7 @@ class MovieDetailActivity : AppCompatActivity() {
                     )
                     binding.rvSimilarMovies.setHasFixedSize(true)
                     binding.rvSimilarMovies.adapter = similarAdapter
+                    CinemaCarouselHelper.attach(binding.rvSimilarMovies)
                 } else {
                     similarAdapter?.updateData(list)
                 }
@@ -232,16 +495,27 @@ class MovieDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun launchPlayer(movie: Movie, streamResponse: com.cinemahub.app.data.model.StreamResponse) {
+    private fun launchPlayer(movie: Movie, streamResponse: StreamResponse, isTrailer: Boolean = false) {
+        val displayTitle = if (!isTrailer && movie.isSeries && selectedSeason > 0 && selectedEpisode > 0) {
+            "${movie.title} • S${selectedSeason}E${selectedEpisode}"
+        } else if (isTrailer) {
+            "${movie.title} (Trailer)"
+        } else {
+            movie.title
+        }
+
         val intent = Intent(this@MovieDetailActivity, PlayerActivity::class.java).apply {
-            putExtra(PlayerActivity.EXTRA_MOVIE_TITLE, movie.title)
+            putExtra(PlayerActivity.EXTRA_MOVIE_TITLE, displayTitle)
             putExtra(PlayerActivity.EXTRA_STREAM_RESPONSE, streamResponse)
             putExtra(PlayerActivity.EXTRA_TMDB_ID, movie.id)
+            putExtra(PlayerActivity.EXTRA_DETAIL_PATH, movie.detailPath)
+            putExtra(PlayerActivity.EXTRA_SEASON, if (isTrailer) 0 else selectedSeason)
+            putExtra(PlayerActivity.EXTRA_EPISODE, if (isTrailer) 0 else selectedEpisode)
             putExtra(PlayerActivity.EXTRA_IMDB_ID, movie.imdbId)
             putExtra(PlayerActivity.EXTRA_MOVIE_YEAR, movie.releaseYear)
             putExtra(PlayerActivity.EXTRA_POSTER_URL, movie.posterUrl)
             putExtra(PlayerActivity.EXTRA_BACKDROP_URL, movie.backdropUrl)
-            putExtra(PlayerActivity.EXTRA_START_POSITION_MS, startPositionMs)
+            putExtra(PlayerActivity.EXTRA_START_POSITION_MS, if (isTrailer) 0L else startPositionMs)
         }
         startActivity(intent)
         @Suppress("DEPRECATION")
@@ -251,22 +525,25 @@ class MovieDetailActivity : AppCompatActivity() {
     private fun bindMovieDetails(movie: Movie) {
         currentMovie = movie
         currentTrailerKey = movie.trailerKey
+        currentTrailerUrl = movie.trailerUrl
 
-        // Prefetch server video di background secara asinkron agar saat user klik "Tonton Film", pemutaran instan tanpa lag!
-        StreamRepository.prefetchStreamServers(
-            title = movie.title,
-            year = movie.releaseYear,
-            tmdbId = movie.id
-        )
+        updateSeriesSelectorUI()
+        updateWatchButtonLabel()
+        prefetchCurrentSelection()
 
         val isSaved = wishlistManager.isWishlisted(movie.id)
         updateWishlistIcon(isSaved)
 
-        // Backdrop & Poster
         binding.ivDetailBackdrop.load(movie.backdropUrl.ifEmpty { movie.posterUrl }) {
             crossfade(true)
             placeholder(R.drawable.placeholder_backdrop)
             error(R.drawable.placeholder_backdrop)
+            target(
+                onSuccess = { drawable ->
+                    binding.ivDetailBackdrop.setImageDrawable(drawable)
+                    AmbientColorHelper.animateAmbientBackdrop(binding.viewDetailAmbient, drawable)
+                }
+            )
         }
 
         binding.ivDetailPoster.load(movie.posterUrl) {
@@ -275,7 +552,6 @@ class MovieDetailActivity : AppCompatActivity() {
             error(R.drawable.placeholder_poster)
         }
 
-        // Title and Metadata
         binding.tvDetailTitle.text = movie.title
         binding.tvDetailRating.text = String.format(Locale.US, "%.1f", movie.rating)
         binding.tvDetailRatingCount.text = "(${movie.ratingCount})"
@@ -283,7 +559,6 @@ class MovieDetailActivity : AppCompatActivity() {
         binding.tvDetailAgeRating.text = movie.ageRating
         binding.tvDetailDuration.text = movie.duration
 
-        // Dynamic Genre Badges
         binding.layoutGenres.removeAllViews()
         for (genre in movie.genres) {
             val genreBadge = TextView(this).apply {
@@ -305,17 +580,14 @@ class MovieDetailActivity : AppCompatActivity() {
             binding.layoutGenres.addView(genreBadge)
         }
 
-        // Trailer Button Visibility
-        if (!movie.trailerKey.isNullOrEmpty()) {
+        if (!movie.trailerUrl.isNullOrBlank() || !movie.trailerKey.isNullOrBlank()) {
             binding.btnWatchTrailer.visibility = View.VISIBLE
         } else {
             binding.btnWatchTrailer.visibility = View.GONE
         }
 
-        // Synopsis
         binding.tvDetailOverview.text = movie.overview
 
-        // Cast List
         if (movie.cast.isNotEmpty()) {
             binding.rvCast.layoutManager = LinearLayoutManager(
                 this,
@@ -323,9 +595,9 @@ class MovieDetailActivity : AppCompatActivity() {
                 false
             )
             binding.rvCast.adapter = CastAdapter(movie.cast)
+            CinemaCarouselHelper.attach(binding.rvCast, enableScaleDepth = false)
         }
 
-        // Additional Info
         binding.tvDetailDirector.text = movie.director
         binding.tvDetailGenreText.text = movie.genres.joinToString(", ")
     }

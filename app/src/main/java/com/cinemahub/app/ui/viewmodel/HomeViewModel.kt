@@ -14,8 +14,8 @@ class HomeViewModel : ViewModel() {
     private val _featuredMovie = MutableLiveData<Movie?>()
     val featuredMovie: LiveData<Movie?> = _featuredMovie
 
-    private val _popularMovies = MutableLiveData<List<Movie>>()
-    val popularMovies: LiveData<List<Movie>> = _popularMovies
+    private val _forYouMovies = MutableLiveData<List<Movie>>()
+    val forYouMovies: LiveData<List<Movie>> = _forYouMovies
 
     private val _trendingMovies = MutableLiveData<List<Movie>>()
     val trendingMovies: LiveData<List<Movie>> = _trendingMovies
@@ -42,37 +42,35 @@ class HomeViewModel : ViewModel() {
             _errorMessage.value = null
 
             try {
+                val forYouDeferred = async { MovieRepository.getForYouMovies() }
                 val trendingDeferred = async { MovieRepository.getTrendingMovies() }
-                val popularDeferred = async { MovieRepository.getPopularMovies() }
                 val latestDeferred = async { MovieRepository.getNowPlayingMovies() }
                 val actionDeferred = async { MovieRepository.getMoviesByGenre(28) } // Genre Aksi (28)
 
+                val forYouResult = forYouDeferred.await()
                 val trendingResult = trendingDeferred.await()
-                val popularResult = popularDeferred.await()
                 val latestResult = latestDeferred.await()
                 val actionResult = actionDeferred.await()
 
+                val forYou = forYouResult.getOrDefault(emptyList())
                 val trending = trendingResult.getOrDefault(emptyList())
-                val popular = popularResult.getOrDefault(emptyList())
                 val latest = latestResult.getOrDefault(emptyList())
                 val action = actionResult.getOrDefault(emptyList())
 
+                _forYouMovies.value = forYou
                 _trendingMovies.value = trending
-                _popularMovies.value = popular
                 _latestMovies.value = latest
                 _genreActionMovies.value = action
 
-                // Featured hero movie comes from top trending or popular movie
-                val hero = trending.firstOrNull() ?: popular.firstOrNull() ?: MovieRepository.getFeaturedMovie()
+                val hero = forYou.firstOrNull() ?: trending.firstOrNull() ?: MovieRepository.getFeaturedMovie()
                 _featuredMovie.value = hero
 
                 _isLoading.value = false
             } catch (e: Exception) {
                 _isLoading.value = false
                 _errorMessage.value = "Gagal memuat film dari API: ${e.localizedMessage ?: "Koneksi bermasalah"}"
-                // Set fallback data so UI remains interactive
                 _featuredMovie.value = MovieRepository.getFeaturedMovie()
-                _popularMovies.value = MovieRepository.getAllMovies()
+                _forYouMovies.value = MovieRepository.getAllMovies()
                 _latestMovies.value = MovieRepository.getAllMovies()
             }
         }

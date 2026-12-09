@@ -39,16 +39,15 @@ class MovieCardAdapter(
             parent,
             false
         )
-        CinemaAnimations.attachPressEffect(binding.root, pressedScale = 0.95f)
+        CinemaAnimations.attachPressEffect(binding.root, pressedScale = 0.96f)
         return MovieViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: MovieViewHolder, position: Int) {
+        holder.itemView.animate().cancel()
+        holder.itemView.alpha = 1f
+        holder.itemView.translationY = 0f
         holder.bind(movies[position])
-        if (position > lastAnimatedPosition && position < 8) {
-            CinemaAnimations.animateItemEntrance(holder.itemView, position)
-            lastAnimatedPosition = position
-        }
     }
 
     override fun onViewDetachedFromWindow(holder: MovieViewHolder) {
@@ -71,7 +70,7 @@ class MovieCardAdapter(
             binding.tvMovieGenre.text = movie.genres.joinToString(" • ")
 
             binding.ivPoster.load(movie.posterUrl) {
-                crossfade(true)
+                crossfade(200)
                 placeholder(R.drawable.placeholder_poster)
                 error(R.drawable.placeholder_poster)
             }

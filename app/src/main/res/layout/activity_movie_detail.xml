@@ -4,7 +4,14 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_cinematic_screen">
+    android:background="@color/bg_dark">
+
+    <!-- Dynamic Ambient Color Glow (Plex-style atmospheric backdrop tint) -->
+    <View
+        android:id="@+id/viewDetailAmbient"
+        android:layout_width="match_parent"
+        android:layout_height="440dp"
+        android:background="@color/bg_dark" />
 
     <!-- Loading Bar at top -->
     <ProgressBar
@@ -12,6 +19,7 @@
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
         android:layout_height="4dp"
+        android:elevation="12dp"
         android:indeterminate="true"
         android:indeterminateTint="@color/cinema_primary"
         android:visibility="gone"
@@ -28,7 +36,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Backdrop Header with Gradient and Back Button -->
+            <!-- Full-Bleed Feathered Backdrop (Plex Reference Style) -->
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/detail_backdrop_height">
@@ -39,41 +47,159 @@
                     android:layout_height="match_parent"
                     android:background="@drawable/placeholder_backdrop"
                     android:contentDescription="@null"
-                    android:scaleType="centerCrop" />
+                    android:scaleType="centerCrop"
+                    android:transitionName="shared_movie_backdrop" />
 
-                <!-- Gradient bottom overlay to seamlessly blend with background -->
+                <!-- Hidden poster handle preserved for ViewBinding compatibility -->
+                <ImageView
+                    android:id="@+id/ivDetailPoster"
+                    android:layout_width="1dp"
+                    android:layout_height="1dp"
+                    android:contentDescription="@null"
+                    android:visibility="gone" />
+
+                <!-- Soft Top Vignette -->
                 <View
                     android:layout_width="match_parent"
-                    android:layout_height="140dp"
-                    android:layout_gravity="bottom"
-                    android:background="@drawable/bg_gradient_scrim" />
+                    android:layout_height="84dp"
+                    android:layout_gravity="top"
+                    android:background="@drawable/bg_hero_top_scrim" />
 
-                <!-- Floating Back Button -->
+                <!-- Smooth Multi-Stop Feathered Bottom Fade -->
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="190dp"
+                    android:layout_gravity="bottom"
+                    android:background="@drawable/bg_hero_netflix_scrim" />
+
+                <!-- Floating Back Button (48dp touch target) -->
                 <ImageButton
                     android:id="@+id/btnBack"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
                     android:layout_gravity="top|start"
                     android:layout_marginStart="16dp"
-                    android:layout_marginTop="20dp"
+                    android:layout_marginTop="16dp"
                     android:background="@drawable/bg_circular_button"
                     android:contentDescription="Kembali"
-                    android:padding="10dp"
+                    android:padding="11dp"
                     android:src="@drawable/ic_arrow_back" />
 
-                <!-- Floating Wishlist / Bookmark Button -->
+                <!-- Floating Collection / Bookmark Button (48dp touch target) -->
                 <ImageButton
                     android:id="@+id/btnWishlist"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
                     android:layout_gravity="top|end"
-                    android:layout_marginTop="20dp"
+                    android:layout_marginTop="16dp"
                     android:layout_marginEnd="16dp"
                     android:background="@drawable/bg_circular_button"
-                    android:contentDescription="Simpan ke Wishlist"
-                    android:padding="10dp"
+                    android:contentDescription="Simpan ke Koleksi"
+                    android:padding="11dp"
                     android:src="@drawable/ic_bookmark" />
 
+                <!-- Title + Single-Line Metadata Anchored Inside Bottom Feather -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="18dp"
+                    android:paddingBottom="10dp">
+
+                    <TextView
+                        android:id="@+id/tvDetailTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-black"
+                        android:maxLines="2"
+                        android:shadowColor="#E6000000"
+                        android:shadowDx="0"
+                        android:shadowDy="2"
+                        android:shadowRadius="8"
+                        android:textColor="#FFFFFF"
+                        android:textSize="26sp"
+                        tools:text="Noah" />
+
+                    <!-- Clean Single-Line Metadata Strip -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvDetailYear"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="#D6DCE8"
+                            android:textSize="13sp"
+                            tools:text="2014" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="6dp"
+                            android:text="•"
+                            android:textColor="#8B97AB" />
+
+                        <TextView
+                            android:id="@+id/tvDetailDuration"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="#D6DCE8"
+                            android:textSize="13sp"
+                            tools:text="2j 17m" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="6dp"
+                            android:text="•"
+                            android:textColor="#8B97AB" />
+
+                        <ImageView
+                            android:layout_width="13dp"
+                            android:layout_height="13dp"
+                            android:layout_marginEnd="3dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_star"
+                            app:tint="@color/vip_gold" />
+
+                        <TextView
+                            android:id="@+id/tvDetailRating"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-bold"
+                            android:textColor="@color/vip_gold"
+                            android:textSize="13sp"
+                            tools:text="8.6" />
+
+                        <TextView
+                            android:id="@+id/tvDetailRatingCount"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:textColor="#8B97AB"
+                            android:textSize="11.5sp"
+                            tools:text="(450K)" />
+
+                        <TextView
+                            android:id="@+id/tvDetailAgeRating"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_glass_pill"
+                            android:fontFamily="sans-serif-bold"
+                            android:paddingHorizontal="7dp"
+                            android:paddingVertical="2dp"
+                            android:textColor="#E2E8F0"
+                            android:textSize="10.5sp"
+                            tools:text="PG-13" />
+                    </LinearLayout>
+                </LinearLayout>
             </FrameLayout>
 
             <!-- Error Banner (if API fetch fails) -->
@@ -81,7 +207,7 @@
                 android:id="@+id/layoutDetailError"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
+                android:layout_marginHorizontal="18dp"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_card_badge"
                 android:gravity="center_vertical"
@@ -104,244 +230,255 @@
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:layout_marginStart="8dp"
-                    android:backgroundTint="@color/cinema_primary"
+                    android:backgroundTint="#FFFFFF"
                     android:text="Coba Lagi"
+                    android:textColor="#080A10"
                     android:textSize="11sp"
                     app:cornerRadius="8dp" />
             </LinearLayout>
 
-            <!-- Main Movie Info Card & Poster Row -->
+            <!-- Compact Genre Tags -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:clipToPadding="false"
+                android:paddingHorizontal="18dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/layoutGenres"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <!-- Concise Synopsis Directly Above Credits (Plex Style) -->
+            <TextView
+                android:id="@+id/tvDetailOverview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:lineSpacingExtra="4dp"
+                android:paddingHorizontal="18dp"
+                android:textColor="#D6DCE8"
+                android:textSize="13.5sp"
+                tools:text="Paul Atreides bersatu dengan Chani dan Fremen untuk membalas dendam terhadap para konspirator yang telah menghancurkan keluarganya." />
+
+            <!-- Plex Two-Column Credits (Director + Genre) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="-60dp"
-                android:orientation="horizontal"
-                android:paddingHorizontal="16dp">
+                android:layout_marginTop="14dp"
+                android:orientation="vertical"
+                android:paddingHorizontal="18dp">
 
-                <!-- Movie Poster -->
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="110dp"
-                    android:layout_height="160dp"
-                    app:cardBackgroundColor="@color/bg_surface"
-                    app:cardCornerRadius="12dp"
-                    app:cardElevation="6dp"
-                    app:strokeColor="@color/stroke_card"
-                    app:strokeWidth="1.2dp">
-
-                    <ImageView
-                        android:id="@+id/ivDetailPoster"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/placeholder_poster"
-                        android:contentDescription="@null"
-                        android:scaleType="centerCrop" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- Title & Key Metadata -->
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginTop="64dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:orientation="horizontal">
 
                     <TextView
-                        android:id="@+id/tvDetailTitle"
-                        android:layout_width="match_parent"
+                        android:layout_width="86dp"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-black"
-                        android:textColor="@color/text_primary"
-                        android:textSize="20sp"
-                        tools:text="Dune: Part Two" />
+                        android:text="Sutradara"
+                        android:textColor="#8B97AB"
+                        android:textSize="12.5sp" />
 
-                    <!-- Rating & Year Row -->
-                    <LinearLayout
-                        android:layout_width="wrap_content"
+                    <TextView
+                        android:id="@+id/tvDetailDirector"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:layout_weight="1"
+                        android:textColor="#E2E8F0"
+                        android:textSize="12.5sp"
+                        tools:text="Darren Aronofsky" />
+                </LinearLayout>
 
-                        <ImageView
-                            android:layout_width="15dp"
-                            android:layout_height="15dp"
-                            android:layout_marginEnd="4dp"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_star" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
 
-                        <TextView
-                            android:id="@+id/tvDetailRating"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="@color/cinema_rating"
-                            android:textSize="13sp"
-                            android:textStyle="bold"
-                            tools:text="8.6" />
-
-                        <TextView
-                            android:id="@+id/tvDetailRatingCount"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
-                            android:textColor="@color/text_muted"
-                            android:textSize="11sp"
-                            tools:text="(450K)" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginHorizontal="6dp"
-                            android:text="•"
-                            android:textColor="@color/text_muted" />
-
-                        <TextView
-                            android:id="@+id/tvDetailYear"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="13sp"
-                            tools:text="2024" />
-                    </LinearLayout>
-
-                    <!-- Duration & Age Rating -->
-                    <LinearLayout
-                        android:layout_width="wrap_content"
+                    <TextView
+                        android:layout_width="86dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:text="Genre"
+                        android:textColor="#8B97AB"
+                        android:textSize="12.5sp" />
 
-                        <TextView
-                            android:id="@+id/tvDetailAgeRating"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_card_badge"
-                            android:paddingHorizontal="6dp"
-                            android:paddingVertical="2dp"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            tools:text="13+" />
-
-                        <TextView
-                            android:id="@+id/tvDetailDuration"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12sp"
-                            tools:text="2j 46m" />
-                    </LinearLayout>
-
+                    <TextView
+                        android:id="@+id/tvDetailGenreText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="#E2E8F0"
+                        android:textSize="12.5sp"
+                        tools:text="Drama, Action" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Genres horizontal layout -->
-            <LinearLayout
-                android:id="@+id/layoutGenres"
+            <!-- Series Season & Episode Selector (Auto-shown for Series) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/layoutSeriesSelector"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="18dp"
                 android:layout_marginTop="16dp"
-                android:orientation="horizontal"
-                android:paddingHorizontal="16dp" />
+                android:visibility="gone"
+                app:cardBackgroundColor="#14FFFFFF"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="#28FFFFFF"
+                app:strokeWidth="1dp"
+                tools:visibility="visible">
 
-            <!-- Action Buttons: Tonton Film & Tonton Trailer -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:id="@+id/tvSelectedEpisodeInfo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-bold"
+                        android:text="Serial TV • Season 1 • Episode 1"
+                        android:textColor="@color/cinema_accent"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSelectSeason"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#1EFFFFFF"
+                            android:text="Season 1 ▾"
+                            android:textAllCaps="false"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
+                            app:cornerRadius="8dp"
+                            app:strokeColor="#30FFFFFF"
+                            app:strokeWidth="1dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSelectEpisode"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#1EFFFFFF"
+                            android:text="Episode 1 ▾"
+                            android:textAllCaps="false"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
+                            app:cornerRadius="8dp"
+                            app:strokeColor="#30FFFFFF"
+                            app:strokeWidth="1dp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Plex-Style Crisp Action Bar: Stark White Play + Frosted Actions -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
+                android:layout_marginHorizontal="18dp"
                 android:layout_marginTop="18dp"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnWatchMovie"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:backgroundTint="@color/cinema_primary"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1.35"
+                    android:backgroundTint="#FFFFFF"
                     android:fontFamily="sans-serif-bold"
-                    android:letterSpacing="0.02"
                     android:text="@string/btn_watch"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    app:cornerRadius="12dp"
+                    android:textColor="#080A10"
+                    android:textSize="14.5sp"
+                    app:cornerRadius="10dp"
                     app:icon="@drawable/ic_play"
                     app:iconGravity="textStart"
-                    app:iconPadding="10dp"
-                    app:iconSize="22dp"
-                    app:iconTint="@color/text_primary" />
+                    app:iconPadding="8dp"
+                    app:iconSize="20dp"
+                    app:iconTint="#080A10" />
 
-                <!-- Trailer Button (shown when YouTube trailer key is present) -->
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnWatchTrailer"
-                    android:layout_width="match_parent"
+                    android:id="@+id/btnDownloadMovie"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
                     android:layout_height="48dp"
-                    android:layout_marginTop="10dp"
-                    android:backgroundTint="@color/bg_surface_elevated"
+                    android:layout_weight="1"
+                    android:backgroundTint="#24FFFFFF"
                     android:fontFamily="sans-serif-medium"
-                    android:text="🎬 Putar Trailer Resmi (YouTube)"
+                    android:text="Unduh VIP"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:visibility="gone"
-                    app:cornerRadius="12dp"
-                    app:strokeColor="@color/stroke_card"
-                    app:strokeWidth="1dp"
-                    tools:visibility="visible" />
-
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    app:cornerRadius="10dp"
+                    app:icon="@drawable/ic_download"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconSize="16dp"
+                    app:iconTint="@color/vip_gold"
+                    app:strokeColor="#30FFFFFF"
+                    app:strokeWidth="1dp" />
             </LinearLayout>
 
-            <!-- Divider -->
-            <View
+            <!-- Trailer Button (shown cleanly when trailer URL/key is present) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnWatchTrailer"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginTop="20dp"
-                android:background="@color/divider_color" />
+                android:layout_height="44dp"
+                android:layout_marginHorizontal="18dp"
+                android:layout_marginTop="10dp"
+                android:backgroundTint="#18FFFFFF"
+                android:fontFamily="sans-serif-medium"
+                android:text="Putar Trailer Resmi"
+                android:textAllCaps="false"
+                android:textColor="#E2E8F0"
+                android:textSize="13sp"
+                android:visibility="gone"
+                app:cornerRadius="10dp"
+                app:icon="@drawable/ic_movie"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp"
+                app:iconSize="17dp"
+                app:iconTint="#E2E8F0"
+                app:strokeColor="#28FFFFFF"
+                app:strokeWidth="1dp"
+                tools:visibility="visible" />
 
-            <!-- Sinopsis Section -->
+            <!-- Cast Section (Plex Circular Actor Portraits) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-bold"
-                    android:text="@string/synopsis_title"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:id="@+id/tvDetailOverview"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:lineSpacingExtra="4dp"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13.5sp"
-                    tools:text="Paul Atreides bersatu dengan Chani dan Fremen untuk membalas dendam terhadap para konspirator yang telah menghancurkan keluarganya." />
-            </LinearLayout>
-
-            <!-- Pemeran Section -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
+                android:layout_marginTop="24dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginHorizontal="18dp"
                     android:fontFamily="sans-serif-bold"
                     android:text="@string/cast_title"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvCast"
@@ -351,113 +488,12 @@
                     android:clipToPadding="false"
                     android:nestedScrollingEnabled="false"
                     android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="4dp"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="6dp"
                     tools:listitem="@layout/item_cast_member" />
             </LinearLayout>
 
-            <!-- Detail Info Section -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginTop="24dp"
-                app:cardBackgroundColor="@color/bg_surface"
-                app:cardCornerRadius="14dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/stroke_card"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-bold"
-                        android:text="@string/info_title"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
-
-                    <!-- Sutradara -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="100dp"
-                            android:layout_height="wrap_content"
-                            android:text="@string/director"
-                            android:textColor="@color/text_muted"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tvDetailDirector"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13sp"
-                            tools:text="Denis Villeneuve" />
-                    </LinearLayout>
-
-                    <!-- Genre list -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="100dp"
-                            android:layout_height="wrap_content"
-                            android:text="Genre"
-                            android:textColor="@color/text_muted"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tvDetailGenreText"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13sp"
-                            tools:text="Sci-Fi, Petualangan, Aksi" />
-                    </LinearLayout>
-
-                    <!-- Sumber & Kualitas -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="100dp"
-                            android:layout_height="wrap_content"
-                            android:text="Katalog API"
-                            android:textColor="@color/text_muted"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="The Movie Database (TMDB) • 4K HDR"
-                            android:textColor="@color/cinema_accent"
-                            android:textSize="13sp" />
-                    </LinearLayout>
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Section Film Serupa -->
+            <!-- Similar Movies Section -->
             <LinearLayout
                 android:id="@+id/layoutSimilarMovies"
                 android:layout_width="match_parent"
@@ -472,22 +508,22 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="16dp">
+                    android:paddingHorizontal="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-bold"
                         android:text="Film Serupa"
-                        android:textColor="@color/text_primary"
+                        android:textColor="#FFFFFF"
                         android:textSize="17sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Rekomendasi film dengan genre dan tema serupa"
-                        android:textColor="@color/text_muted"
-                        android:textSize="11sp" />
+                        android:textColor="#8B97AB"
+                        android:textSize="11.5sp" />
                 </LinearLayout>
 
                 <androidx.recyclerview.widget.RecyclerView
@@ -498,8 +534,8 @@
                     android:clipToPadding="false"
                     android:nestedScrollingEnabled="false"
                     android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="4dp"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="6dp"
                     tools:listitem="@layout/item_movie_card" />
             </LinearLayout>
 

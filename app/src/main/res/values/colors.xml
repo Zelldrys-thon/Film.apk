@@ -1,34 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark Cinematic Navy & Deep Blue Backgrounds -->
-    <color name="bg_dark">#060A12</color>
-    <color name="bg_surface">#0D1524</color>
-    <color name="bg_surface_elevated">#142034</color>
-    <color name="bg_chip">#17263E</color>
-    <color name="bg_search_bar">#111C2E</color>
+    <!-- UI/UX Pro Max: Dark Cinematic OLED / Deep Charcoal Surfaces -->
+    <color name="bg_dark">#080A10</color>
+    <color name="bg_surface">#11141F</color>
+    <color name="bg_surface_elevated">#181C2B</color>
+    <color name="bg_chip">#1A2033</color>
+    <color name="bg_search_bar">#131826</color>
 
-    <!-- Accents & Cool Cinematic Light Blue Branding -->
+    <!-- Brand Accents: Refined Cinema Sky & Spotlight Gold -->
     <color name="cinema_primary">#38BDF8</color>
     <color name="cinema_primary_dark">#0284C7</color>
-    <color name="cinema_primary_container">#112944</color>
+    <color name="cinema_primary_container">#12263C</color>
     <color name="cinema_accent">#7DD3FC</color>
     <color name="cinema_rating">#FBBF24</color>
-    <color name="cinema_badge">#0F1B2E</color>
+    <color name="cinema_badge">#0E121E</color>
 
-    <!-- Typography (High Legibility & Atmospheric Slate) -->
+    <!-- VIP Spotlight Gold Tokens (Consistent across Profile, Player & Upgrade Sheet) -->
+    <color name="vip_gold">#EAB308</color>
+    <color name="vip_gold_bright">#FDE047</color>
+    <color name="vip_gold_surface">#1D1A12</color>
+    <color name="vip_gold_stroke">#4DEAB308</color>
+    <color name="vip_on_gold">#090B10</color>
+
+    <!-- Semantic Status Tokens -->
+    <color name="status_success">#10B981</color>
+    <color name="status_on_success">#04140E</color>
+    <color name="status_error">#F87171</color>
+
+    <!-- WCAG AA+ Accessible Typography (>= 4.5:1 contrast on dark surfaces) -->
     <color name="text_primary">#F8FAFC</color>
-    <color name="text_secondary">#94A3B8</color>
-    <color name="text_muted">#64748B</color>
+    <color name="text_secondary">#B4BFD0</color>
+    <color name="text_muted">#8B97AB</color>
     <color name="text_on_primary">#060A12</color>
 
-    <!-- Silhouettes, Borders & Depth -->
-    <color name="stroke_card">#1E2F4A</color>
-    <color name="stroke_card_subtle">#162338</color>
-    <color name="divider_color">#131F33</color>
+    <!-- Subtle Hairline Borders & Depth -->
+    <color name="stroke_card">#22283B</color>
+    <color name="stroke_card_subtle">#191F2E</color>
+    <color name="stroke_glass">#337DD3FC</color>
+    <color name="divider_color">#1A2030</color>
 
     <!-- Scrim, Overlays & Navigation -->
     <color name="transparent">#00000000</color>
-    <color name="overlay_scrim">#E6060A12</color>
+    <color name="overlay_scrim">#E6080A10</color>
     <color name="nav_selected">#38BDF8</color>
-    <color name="nav_unselected">#64748B</color>
+    <color name="nav_unselected">#8B97AB</color>
 </resources>

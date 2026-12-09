@@ -47,11 +47,23 @@
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
 
+        <!-- In-App Admin Dashboard Activity (Gated for anindrazuhairm@gmail.com) -->
+        <activity
+            android:name=".ui.admin.AdminDashboardActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
         <!-- Search Activity -->
         <activity
             android:name=".ui.search.SearchActivity"
             android:exported="false"
             android:windowSoftInputMode="stateVisible|adjustResize"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <!-- Cinematic Discovery Mode Activity -->
+        <activity
+            android:name=".ui.discovery.CinematicDiscoveryActivity"
+            android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
 
         <!-- FileProvider for In-App Auto Update APK Installation -->

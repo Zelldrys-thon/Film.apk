@@ -45,7 +45,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:lineSpacingExtra="2dp"
-            android:text="Konfigurasikan Personal Access Token (PAT) agar APK dapat mengunduh pembaruan otomatis dari repositori privat GitHub."
+            android:text="Atur repositori GitHub publik agar APK dapat memeriksa dan mengunduh pembaruan aplikasi secara otomatis."
             android:textColor="@color/text_muted"
             android:textSize="12sp" />
 
@@ -72,38 +72,6 @@
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_muted"
             android:textSize="13sp" />
-
-        <!-- GitHub PAT field -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:fontFamily="sans-serif-medium"
-            android:text="GitHub Personal Access Token (PAT)"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
-
-        <EditText
-            android:id="@+id/etGithubPat"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="4dp"
-            android:background="@drawable/bg_search_input"
-            android:hint="ghp_xxxxxxxxxxxxxxxxxxxx"
-            android:importantForAutofill="no"
-            android:inputType="textPassword"
-            android:paddingHorizontal="12dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_muted"
-            android:textSize="13sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="* Buat token di GitHub: Settings -> Developer Settings -> Personal access tokens (classic) dengan centang izin 'repo'."
-            android:textColor="@color/text_muted"
-            android:textSize="10.5sp" />
 
         <!-- Status checking indicator -->
         <ProgressBar

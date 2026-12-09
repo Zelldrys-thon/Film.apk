@@ -16,15 +16,6 @@ class UpdatePreferences(context: Context) {
         prefs.edit().putString(KEY_GITHUB_REPO, repo.trim()).apply()
     }
 
-    fun getGitHubToken(): String {
-        val savedToken = prefs.getString(KEY_GITHUB_TOKEN, "") ?: ""
-        return savedToken.ifBlank { BuildConfig.GITHUB_PAT }
-    }
-
-    fun setGitHubToken(token: String) {
-        prefs.edit().putString(KEY_GITHUB_TOKEN, token.trim()).apply()
-    }
-
     fun getLastUpdateCheckTimestamp(): Long {
         return prefs.getLong(KEY_LAST_CHECK_TIME, 0L)
     }
@@ -43,7 +34,6 @@ class UpdatePreferences(context: Context) {
 
     companion object {
         private const val KEY_GITHUB_REPO = "key_github_repo"
-        private const val KEY_GITHUB_TOKEN = "key_github_token"
         private const val KEY_LAST_CHECK_TIME = "key_last_check_time"
         private const val KEY_POSTPONED_VERSION = "key_postponed_version"
     }

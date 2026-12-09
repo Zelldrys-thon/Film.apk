@@ -15,6 +15,8 @@ import com.cinemahub.app.core.updater.UpdateCheckResult
 import com.cinemahub.app.core.updater.UpdatePromptDialog
 import com.cinemahub.app.databinding.ActivitySettingsBinding
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -102,7 +104,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         val input = android.widget.EditText(this).apply {
             setText(currentUrl)
-            hint = "http://192.168.18.149:3000"
+            hint = "http://192.168.18.154:3000"
             textSize = 14f
         }
         layout.addView(tvInfo)
@@ -158,7 +160,7 @@ class SettingsActivity : AppCompatActivity() {
                         } else {
                             androidx.appcompat.app.AlertDialog.Builder(this@SettingsActivity)
                                 .setTitle("Gagal Terhubung")
-                                .setMessage("Tidak dapat menjangkau $target.\n\nError: $errorMsg\n\nPastikan:\n1. Server backend sedang aktif ('npm start').\n2. HP dan laptop di jaringan Wi-Fi yang sama.\n3. Masukkan IP laptop yang tepat (contoh: http://192.168.18.149:3000).")
+                                .setMessage("Tidak dapat menjangkau $target.\n\nError: $errorMsg\n\nPastikan:\n1. Server backend sedang aktif ('npm start').\n2. HP dan laptop di jaringan Wi-Fi yang sama.\n3. Masukkan IP laptop yang tepat (contoh: http://192.168.18.154:3000).")
                                 .setPositiveButton("OK", null)
                                 .show()
                         }
@@ -170,33 +172,113 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showDeveloperAuthDialog() {
+        val currentBase = com.cinemahub.app.core.analytics.AnalyticsManager.getActiveBaseUrl().trimEnd('/')
+        val layout = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 12)
+        }
+
+        val tvServerInfo = android.widget.TextView(this).apply {
+            text = "Server aktif: $currentBase"
+            textSize = 12f
+            setPadding(0, 0, 0, 12)
+        }
         val input = android.widget.EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             hint = "Masukkan password developer"
-            setPadding(48, 32, 48, 32)
         }
+        layout.addView(tvServerInfo)
+        layout.addView(input)
 
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("Dashboard Developer")
-            .setMessage("Masukkan password developer untuk membuka panel analitik, pertumbuhan user, dan pelacakan crash.")
-            .setView(input)
-            .setPositiveButton("Buka Dashboard") { _, _ ->
-                val enteredPassword = input.text.toString().trim()
-                if (enteredPassword.isNotEmpty()) {
-                    val baseBackend = BuildConfig.BACKEND_URL.trimEnd('/')
-                    val dashboardUrl = "$baseBackend/developer/login"
-                    try {
-                        val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(dashboardUrl))
-                        startActivity(browserIntent)
-                    } catch (e: Exception) {
-                        Toast.makeText(this, "Gagal membuka browser: ${e.message}", Toast.LENGTH_SHORT).show()
-                    }
-                } else {
-                    Toast.makeText(this, "Password tidak boleh kosong", Toast.LENGTH_SHORT).show()
-                }
+            .setMessage("Masukkan password developer untuk langsung masuk ke panel analitik, Mode Konten, dan lisensi VIP.")
+            .setView(layout)
+            .setPositiveButton("Buka Dashboard", null)
+            .setNeutralButton("Atur URL Server") { _, _ ->
+                showServerDiagnosticDialog()
             }
             .setNegativeButton("Batal", null)
-            .show()
+            .create()
+
+        dialog.setOnShowListener {
+            val btnOpen = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+            btnOpen.setOnClickListener {
+                val enteredPassword = input.text.toString().trim()
+                if (enteredPassword.isEmpty()) {
+                    Toast.makeText(this, "Password tidak boleh kosong", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+
+                btnOpen.isEnabled = false
+                btnOpen.text = "Menghubungkan..."
+
+                lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val client = okhttp3.OkHttpClient.Builder()
+                        .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
+
+                    val payload = org.json.JSONObject().apply {
+                        put("password", enteredPassword)
+                    }.toString()
+
+                    val reqBody = payload.toRequestBody("application/json; charset=utf-8".toMediaType())
+
+                    val loginUrl = "$currentBase/api/developer/login"
+                    var token: String? = null
+                    var errMessage: String? = null
+                    var isNetworkError = false
+
+                    try {
+                        val req = okhttp3.Request.Builder()
+                            .url(loginUrl)
+                            .post(reqBody)
+                            .build()
+                        client.newCall(req).execute().use { res ->
+                            val raw = res.body?.string().orEmpty()
+                            val json = try { org.json.JSONObject(raw) } catch (_: Exception) { org.json.JSONObject() }
+                            if (res.isSuccessful && json.optBoolean("success", false)) {
+                                token = json.optString("token").ifBlank { null }
+                            } else {
+                                errMessage = json.optString("error").ifBlank { "Password developer salah (HTTP ${res.code})." }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        isNetworkError = true
+                        errMessage = e.localizedMessage ?: "Tidak dapat menjangkau server."
+                    }
+
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        btnOpen.isEnabled = true
+                        btnOpen.text = "Buka Dashboard"
+
+                        if (!token.isNullOrBlank()) {
+                            dialog.dismiss()
+                            val dashboardUrl = "$currentBase/developer?token=$token"
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dashboardUrl)))
+                            } catch (e: Exception) {
+                                Toast.makeText(this@SettingsActivity, "Gagal membuka browser: ${e.message}", Toast.LENGTH_SHORT).show()
+                            }
+                        } else if (isNetworkError) {
+                            androidx.appcompat.app.AlertDialog.Builder(this@SettingsActivity)
+                                .setTitle("Server Tidak Dapat Dijangkau")
+                                .setMessage("Gagal terhubung ke $currentBase.\n\nDetail: $errMessage\n\nPastikan server backend aktif dan HP berada di Wi-Fi yang sama dengan laptop, atau ubah URL server.")
+                                .setPositiveButton("Atur URL Server") { _, _ ->
+                                    dialog.dismiss()
+                                    showServerDiagnosticDialog()
+                                }
+                                .setNegativeButton("Tutup", null)
+                                .show()
+                        } else {
+                            Toast.makeText(this@SettingsActivity, errMessage ?: "Login gagal", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun selectTheme(themeId: String, themeName: String) {
@@ -238,12 +320,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun checkGitHubUpdate() {
         val repo = updatePrefs.getGitHubRepo()
-        val token = updatePrefs.getGitHubToken()
 
         Toast.makeText(this, "Memeriksa rilis terbaru di GitHub...", Toast.LENGTH_SHORT).show()
 
         lifecycleScope.launch {
-            val result = updateManager.checkForUpdates(repo = repo, token = token)
+            val result = updateManager.checkForUpdates(repo = repo)
             updatePrefs.setLastUpdateCheckTimestamp(System.currentTimeMillis())
 
             when (result) {
@@ -251,7 +332,6 @@ class SettingsActivity : AppCompatActivity() {
                     UpdatePromptDialog.show(
                         activity = this@SettingsActivity,
                         updateInfo = result.info,
-                        token = token,
                         updateManager = updateManager,
                         coroutineScope = lifecycleScope
                     )

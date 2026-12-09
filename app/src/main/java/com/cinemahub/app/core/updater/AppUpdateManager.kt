@@ -28,22 +28,12 @@ class AppUpdateManager(private val context: Context) {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    // Client with redirect disabled specifically for handling GitHub Asset -> S3 redirects without sending auth header to S3
-    private val redirectHandlingClient = OkHttpClient.Builder()
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .build()
-
     /**
-     * Mengecek apakah ada pembaruan rilis terbaru dari repositori GitHub.
+     * Mengecek apakah ada pembaruan rilis terbaru dari repositori GitHub publik.
      * @param repo Format "owner/repo", contoh: "Zelldrys-thon/Film.apk"
-     * @param token Personal Access Token (PAT) untuk repositori Private
      */
     suspend fun checkForUpdates(
-        repo: String,
-        token: String = ""
+        repo: String
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         val cleanRepo = repo.trim().removePrefix("https://github.com/").removeSuffix(".git").trim('/')
         if (cleanRepo.isBlank() || !cleanRepo.contains("/")) {
@@ -51,29 +41,26 @@ class AppUpdateManager(private val context: Context) {
         }
 
         val url = "https://api.github.com/repos/$cleanRepo/releases/latest"
-        val requestBuilder = Request.Builder()
+        val request = Request.Builder()
             .url(url)
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "Film-Android-Updater")
-
-        if (token.isNotBlank()) {
-            requestBuilder.header("Authorization", "Bearer ${token.trim()}")
-        }
+            .build()
 
         try {
-            val response = okHttpClient.newCall(requestBuilder.build()).execute()
+            val response = okHttpClient.newCall(request).execute()
             val code = response.code
             val bodyString = response.body?.string() ?: ""
 
             when (code) {
                 401, 403 -> {
                     UpdateCheckResult.Error(
-                        "Autentikasi gagal (HTTP $code). Pastikan GitHub Personal Access Token (PAT) Anda valid dan memiliki izin akses 'repo' ke repositori Private."
+                        "Akses ke GitHub API ditolak (HTTP $code). Coba beberapa saat lagi."
                     )
                 }
                 404 -> {
                     UpdateCheckResult.Error(
-                        "Repositori atau Rilis belum ditemukan di GitHub (HTTP 404).\nPastikan repositori '$cleanRepo' sudah memiliki rilis di menu Releases, dan GitHub PAT sudah diisi jika repo bersifat Private."
+                        "Repositori atau Rilis belum ditemukan di GitHub (HTTP 404).\nPastikan repositori '$cleanRepo' bersifat publik dan memiliki rilis di menu Releases."
                     )
                 }
                 in 200..299 -> {
@@ -99,7 +86,7 @@ class AppUpdateManager(private val context: Context) {
                                 assetId = apkAsset.id,
                                 assetApiUrl = apkAsset.url,
                                 browserDownloadUrl = apkAsset.browserDownloadUrl,
-                                isPrivateRepo = token.isNotBlank()
+                                isPrivateRepo = false
                             )
                         )
                     } else {
@@ -116,54 +103,24 @@ class AppUpdateManager(private val context: Context) {
     }
 
     /**
-     * Mengunduh file APK dari GitHub Releases secara aman (mendukung repositori Private dengan S3 redirect).
+     * Mengunduh file APK langsung dari GitHub Releases publik.
      */
     suspend fun downloadApk(
         updateInfo: AppUpdateInfo,
-        token: String = "",
         onProgress: (bytesRead: Long, totalBytes: Long, percent: Int) -> Unit
     ): File = withContext(Dispatchers.IO) {
-        val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
+        val downloadDir = prepareUpdateDirectory()
         val destinationFile = File(downloadDir, "Film_v${updateInfo.newVersion}.apk")
-
-        // Jika rilis berasal dari repositori Private dengan token, gunakan GitHub Asset API untuk mendapatkan file
-        val targetUrl: String
-        val useTokenAuth: Boolean
-
-        if (token.isNotBlank() && updateInfo.assetApiUrl.isNotBlank()) {
-            val assetRequest = Request.Builder()
-                .url(updateInfo.assetApiUrl)
-                .header("Authorization", "Bearer ${token.trim()}")
-                .header("Accept", "application/octet-stream")
-                .header("User-Agent", "Film-Android-Updater")
-                .build()
-
-            val redirectResponse = redirectHandlingClient.newCall(assetRequest).execute()
-            if (redirectResponse.code in listOf(301, 302, 307, 308)) {
-                targetUrl = redirectResponse.header("Location") ?: updateInfo.browserDownloadUrl
-                useTokenAuth = false // URL Amazon S3 tidak boleh dikirimi header Authorization GitHub
-            } else if (redirectResponse.isSuccessful) {
-                targetUrl = updateInfo.assetApiUrl
-                useTokenAuth = true
-            } else {
-                targetUrl = updateInfo.browserDownloadUrl
-                useTokenAuth = false
-            }
-        } else {
-            targetUrl = updateInfo.browserDownloadUrl
-            useTokenAuth = false
+        if (destinationFile.exists()) {
+            destinationFile.delete()
         }
 
-        val downloadRequestBuilder = Request.Builder()
-            .url(targetUrl)
+        val downloadRequest = Request.Builder()
+            .url(updateInfo.browserDownloadUrl)
             .header("User-Agent", "Film-Android-Updater")
+            .build()
 
-        if (useTokenAuth && token.isNotBlank()) {
-            downloadRequestBuilder.header("Authorization", "Bearer ${token.trim()}")
-            downloadRequestBuilder.header("Accept", "application/octet-stream")
-        }
-
-        val response = okHttpClient.newCall(downloadRequestBuilder.build()).execute()
+        val response = okHttpClient.newCall(downloadRequest).execute()
         if (!response.isSuccessful) {
             throw IOException("Gagal mengunduh APK (HTTP ${response.code}): ${response.message}")
         }
@@ -171,26 +128,40 @@ class AppUpdateManager(private val context: Context) {
         val responseBody = response.body ?: throw IOException("Respons unduhan kosong.")
         val totalBytes = if (responseBody.contentLength() > 0) responseBody.contentLength() else updateInfo.downloadSize
 
-        val inputStream = responseBody.byteStream()
-        val outputStream = FileOutputStream(destinationFile)
-        val buffer = ByteArray(8192)
-        var bytesRead: Int
-        var accumulated = 0L
+        responseBody.byteStream().use { inputStream ->
+            FileOutputStream(destinationFile).use { outputStream ->
+                val buffer = ByteArray(8192)
+                var bytesRead: Int
+                var accumulated = 0L
 
-        try {
-            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                outputStream.write(buffer, 0, bytesRead)
-                accumulated += bytesRead
-                val percent = if (totalBytes > 0) ((accumulated * 100) / totalBytes).toInt().coerceIn(0, 100) else -1
-                onProgress(accumulated, totalBytes, percent)
+                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                    outputStream.write(buffer, 0, bytesRead)
+                    accumulated += bytesRead
+                    val percent = if (totalBytes > 0) ((accumulated * 100) / totalBytes).toInt().coerceIn(0, 100) else -1
+                    onProgress(accumulated, totalBytes, percent)
+                }
+                outputStream.flush()
             }
-            outputStream.flush()
-        } finally {
-            outputStream.close()
-            inputStream.close()
         }
 
         destinationFile
+    }
+
+    private fun prepareUpdateDirectory(): File {
+        val candidates = listOfNotNull(
+            File(context.cacheDir, "updates"),
+            File(context.filesDir, "updates"),
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+        )
+        for (dir in candidates) {
+            if ((dir.exists() || dir.mkdirs()) && dir.canWrite()) {
+                dir.listFiles()?.filter { it.name.endsWith(".apk", ignoreCase = true) }?.forEach {
+                    runCatching { it.delete() }
+                }
+                return dir
+            }
+        }
+        return context.cacheDir
     }
 
     /**

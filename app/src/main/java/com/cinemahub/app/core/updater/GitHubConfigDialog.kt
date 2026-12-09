@@ -31,7 +31,6 @@ object GitHubConfigDialog {
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
         binding.etGithubRepo.setText(preferences.getGitHubRepo())
-        binding.etGithubPat.setText(preferences.getGitHubToken())
 
         binding.btnCancelConfig.setOnClickListener {
             dialog.dismiss()
@@ -39,7 +38,6 @@ object GitHubConfigDialog {
 
         binding.btnCheckUpdateNow.setOnClickListener {
             val repo = binding.etGithubRepo.text?.toString().orEmpty().trim()
-            val token = binding.etGithubPat.text?.toString().orEmpty().trim()
 
             if (repo.isBlank()) {
                 Toast.makeText(activity, "Repositori tidak boleh kosong", Toast.LENGTH_SHORT).show()
@@ -47,13 +45,12 @@ object GitHubConfigDialog {
             }
 
             preferences.setGitHubRepo(repo)
-            preferences.setGitHubToken(token)
 
             binding.pbCheckingUpdate.visibility = View.VISIBLE
             binding.btnCheckUpdateNow.isEnabled = false
 
             coroutineScope.launch {
-                val result = updateManager.checkForUpdates(repo = repo, token = token)
+                val result = updateManager.checkForUpdates(repo = repo)
 
                 withContext(Dispatchers.Main) {
                     binding.pbCheckingUpdate.visibility = View.GONE
@@ -65,7 +62,6 @@ object GitHubConfigDialog {
                             UpdatePromptDialog.show(
                                 activity = activity,
                                 updateInfo = result.info,
-                                token = token,
                                 updateManager = updateManager,
                                 coroutineScope = coroutineScope
                             )

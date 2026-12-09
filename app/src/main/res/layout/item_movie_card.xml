@@ -4,118 +4,111 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="@dimen/movie_card_width"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="14dp"
+    android:layout_marginEnd="10dp"
     android:layout_marginTop="4dp"
-    android:layout_marginBottom="12dp"
+    android:layout_marginBottom="10dp"
     android:clickable="true"
     android:focusable="true"
     app:cardBackgroundColor="@color/bg_surface"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="5dp"
-    app:strokeColor="#247DD3FC"
+    app:cardCornerRadius="12dp"
+    app:cardElevation="6dp"
+    app:rippleColor="#26FFFFFF"
+    app:strokeColor="#22FFFFFF"
     app:strokeWidth="1dp">
 
-    <LinearLayout
+    <!-- Full-bleed 2:3 Poster Artwork (unobstructed artwork, VPLUS crisp highlight) -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/bg_surface"
-        android:orientation="vertical">
+        android:layout_height="@dimen/movie_card_poster_height">
 
-        <!-- Poster with Overlay Badges -->
-        <FrameLayout
+        <ImageView
+            android:id="@+id/ivPoster"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/movie_card_poster_height">
+            android:layout_height="match_parent"
+            android:background="@drawable/placeholder_poster"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
 
-            <ImageView
-                android:id="@+id/ivPoster"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@drawable/placeholder_poster"
-                android:contentDescription="@null"
-                android:scaleType="centerCrop" />
+        <!-- Subtle bottom scrim for clean overlaid metadata -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="96dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/bg_hero_netflix_scrim" />
 
-            <!-- Gradient bottom fade on poster -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:layout_gravity="bottom"
-                android:background="@drawable/bg_gradient_scrim" />
-
-            <!-- Year Badge Top-Left -->
-            <TextView
-                android:id="@+id/tvYearBadge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|start"
-                android:layout_margin="8dp"
-                android:background="@drawable/bg_card_badge"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="3dp"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                tools:text="2024" />
-
-            <!-- Rating Badge Top-Right -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|end"
-                android:layout_margin="8dp"
-                android:background="@drawable/bg_card_badge"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="3dp">
-
-                <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
-                    android:layout_marginEnd="3dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_star" />
-
-                <TextView
-                    android:id="@+id/tvRatingBadge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/cinema_rating"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    tools:text="8.6" />
-            </LinearLayout>
-        </FrameLayout>
-
-        <!-- Movie Information -->
+        <!-- Overlaid Cinematic Typography at Bottom -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
             android:orientation="vertical"
-            android:padding="10dp">
+            android:paddingHorizontal="10dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="9dp">
 
             <TextView
                 android:id="@+id/tvMovieTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                tools:text="Dune: Part Two" />
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="2"
+                android:shadowColor="#E6000000"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="4"
+                android:textColor="#FFFFFF"
+                android:textSize="12.5sp"
+                tools:text="John Wick: Chapter 4" />
 
-            <TextView
-                android:id="@+id/tvMovieGenre"
+            <!-- Compact inline Genre • Year • Star Rating (keeps faces unobstructed) -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/text_muted"
-                android:textSize="11sp"
-                tools:text="Sci-Fi • Petualangan" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvMovieGenre"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#B8C2D4"
+                    android:textSize="10sp"
+                    tools:text="Action" />
+
+                <TextView
+                    android:id="@+id/tvYearBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:textColor="#9AA6BA"
+                    android:textSize="10sp"
+                    tools:text="2025" />
+
+                <ImageView
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="5dp"
+                    android:layout_marginEnd="2dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_star"
+                    app:tint="@color/vip_gold" />
+
+                <TextView
+                    android:id="@+id/tvRatingBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-bold"
+                    android:textColor="@color/vip_gold"
+                    android:textSize="10sp"
+                    tools:text="8.6" />
+            </LinearLayout>
         </LinearLayout>
 
-    </LinearLayout>
+    </FrameLayout>
 
 </com.google.android.material.card.MaterialCardView>

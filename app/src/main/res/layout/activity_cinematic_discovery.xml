@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/discoveryRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark">
+
+    <!-- Background Artwork Spotlight (Loaded lazily 1 movie at a time) -->
+    <ImageView
+        android:id="@+id/ivDiscoveryArtwork"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        tools:src="@drawable/placeholder_backdrop" />
+
+    <!-- Dark Cinema Gradient Scrim -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_gradient_scrim" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#55080A10" />
+
+    <!-- Top Bar: Back to Catalog & Counter -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="12dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBackToCatalog"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:backgroundTint="#99080A10"
+            android:fontFamily="sans-serif-medium"
+            android:text="Kembali ke Katalog"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="12.5sp"
+            app:cornerRadius="22dp"
+            app:icon="@drawable/ic_arrow_back"
+            app:iconPadding="6dp"
+            app:iconSize="16dp"
+            app:iconTint="@color/text_primary"
+            app:strokeColor="@color/stroke_glass" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/tvDiscoveryCounter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card_badge"
+            android:fontFamily="sans-serif-bold"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp"
+            android:textColor="@color/text_primary"
+            android:textSize="11.5sp"
+            tools:text="1 / 12" />
+    </LinearLayout>
+
+    <!-- Bottom Staged Spotlight Content -->
+    <LinearLayout
+        android:id="@+id/layoutDiscoveryContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-bold"
+            android:letterSpacing="0.08"
+            android:text="DISCOVERY SPOTLIGHT"
+            android:textColor="@color/cinema_primary"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/tvDiscoveryTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="sans-serif-black"
+            android:maxLines="2"
+            android:textColor="@color/text_primary"
+            android:textSize="26sp"
+            tools:text="Judul Film Pilihan" />
+
+        <LinearLayout
+            android:id="@+id/layoutDiscoveryMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_star"
+                app:tint="@color/vip_gold" />
+
+            <TextView
+                android:id="@+id/tvDiscoveryRating"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:fontFamily="sans-serif-bold"
+                android:textColor="@color/vip_gold"
+                android:textSize="13sp"
+                tools:text="8.5" />
+
+            <TextView
+                android:id="@+id/tvDiscoveryMeta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                tools:text="2025 • Action, Sci-Fi • 2j 12m" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvDiscoveryOverview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:ellipsize="end"
+            android:lineSpacingExtra="3dp"
+            android:maxLines="3"
+            android:textColor="@color/text_secondary"
+            android:textSize="13.5sp"
+            tools:text="Sinopsis singkat film tampil di sini secara bertahap agar fokus visual tetap pada karya film." />
+
+        <!-- Action Buttons: Play, Detail, Prev / Next -->
+        <LinearLayout
+            android:id="@+id/layoutDiscoveryActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDiscoveryPlay"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/cinema_primary"
+                android:fontFamily="sans-serif-bold"
+                android:text="Putar Sekarang"
+                android:textAllCaps="false"
+                android:textColor="@color/text_on_primary"
+                android:textSize="13.5sp"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_play"
+                app:iconGravity="textStart"
+                app:iconPadding="6dp"
+                app:iconSize="18dp"
+                app:iconTint="@color/text_on_primary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDiscoveryDetail"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginEnd="8dp"
+                android:backgroundTint="#80121622"
+                android:fontFamily="sans-serif-bold"
+                android:text="Detail"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                app:cornerRadius="12dp"
+                app:strokeColor="@color/stroke_card" />
+
+            <ImageButton
+                android:id="@+id/btnDiscoveryPrev"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_circular_button"
+                android:contentDescription="Film sebelumnya"
+                android:padding="12dp"
+                android:src="@drawable/ic_arrow_back" />
+
+            <ImageButton
+                android:id="@+id/btnDiscoveryNext"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_circular_button"
+                android:contentDescription="Film berikutnya"
+                android:padding="12dp"
+                android:rotation="180"
+                android:src="@drawable/ic_arrow_back" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Geser layar atau gunakan panah kiri/kanan untuk menjelajah"
+            android:textColor="@color/text_muted"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/pbDiscoveryLoading"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_gravity="center"
+        android:indeterminateTint="@color/cinema_primary"
+        android:visibility="gone" />
+</FrameLayout>

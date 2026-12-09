@@ -37,6 +37,8 @@ class ProfileFragment : Fragment() {
     private val userManager by lazy { UserManager.getInstance(requireContext()) }
     private val wishlistManager by lazy { WishlistManager.getInstance(requireContext()) }
 
+    private var activeCollection: WishlistManager.CollectionCategory =
+        WishlistManager.CollectionCategory.MY_LIST
     private lateinit var wishlistAdapter: MovieSearchAdapter
     private var googleSignInClient: GoogleSignInClient? = null
 
@@ -82,13 +84,14 @@ class ProfileFragment : Fragment() {
 
         setupGoogleAuth()
         setupWishlistRecyclerView()
+        setupCollectionTabs()
         setupListeners()
         updateProfileUI()
     }
 
     override fun onResume() {
         super.onResume()
-        loadWishlistData()
+        updateProfileUI()
     }
 
     private fun setupGoogleAuth() {
@@ -130,9 +133,11 @@ class ProfileFragment : Fragment() {
             val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(requireContext())
             if (isPrem) {
                 val code = com.cinemahub.app.core.premium.PremiumManager.getLicenseCode() ?: "TERVERIFIKASI"
+                val planLabel = com.cinemahub.app.core.premium.PremiumManager.getPlanDisplayLabel()
+                val expiry = com.cinemahub.app.core.premium.PremiumManager.getExpiryDisplayText()
                 AlertDialog.Builder(requireContext())
-                    .setTitle("👑 Status VIP CinemaHub")
-                    .setMessage("Perangkat Anda berstatus AKTIF VIP Seumur Hidup.\n\nKode Lisensi: $code\nDevice ID: ${com.cinemahub.app.core.analytics.AnalyticsManager.getAnonymousId()}\n\nSemua hak akses Full HD 1080p, Watchlist & Lanjut Menonton tanpa batas telah aktif!")
+                    .setTitle("Status VIP CinemaHub")
+                    .setMessage("Status: $planLabel ($expiry)\nKode Lisensi: $code\nDevice ID: ${com.cinemahub.app.core.analytics.AnalyticsManager.getAnonymousId()}\n\nSeluruh fitur Unduh MP4 Offline, Full HD 1080p, dan Watchlist tanpa batas telah aktif.")
                     .setPositiveButton("OK", null)
                     .show()
             } else {
@@ -153,6 +158,10 @@ class ProfileFragment : Fragment() {
                     requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
                 }
             }
+        }
+
+        binding.btnOpenAdminDashboard.setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), com.cinemahub.app.ui.admin.AdminDashboardActivity::class.java))
         }
     }
 
@@ -233,32 +242,64 @@ class ProfileFragment : Fragment() {
             binding.btnLogoutUser.visibility = View.GONE
         }
 
-        // Tampilkan Status VIP Premium
+        // Tampilkan Status VIP Premium menggunakan token warna semantik
         val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(requireContext())
         if (isPrem) {
-            binding.tvPremiumCardTitle.text = "👑 Member CinemaHub VIP Aktif"
-            binding.tvPremiumCardSubtitle.text = "Status: Seumur Hidup (1080p FHD & Unlimited Aktif)"
-            binding.btnPremiumAction.text = "Perangkat Ini Berstatus VIP Seumur Hidup ✓"
-            binding.btnPremiumAction.setBackgroundColor(0xFF10B981.toInt())
+            val planLabel = com.cinemahub.app.core.premium.PremiumManager.getPlanDisplayLabel()
+            val expiry = com.cinemahub.app.core.premium.PremiumManager.getExpiryDisplayText()
+            binding.tvPremiumCardTitle.text = "Member $planLabel Aktif"
+            binding.tvPremiumCardSubtitle.text = "$expiry • Unduh Offline & 1080p Full HD Aktif"
+            binding.btnPremiumAction.text = "Kelola Status $planLabel"
+            binding.btnPremiumAction.setBackgroundColor(
+                androidx.core.content.ContextCompat.getColor(requireContext(), R.color.status_success)
+            )
             binding.layoutNotificationToggle.visibility = View.VISIBLE
             binding.switchNewReleaseNotification.isChecked = com.cinemahub.app.core.premium.PremiumManager.isNotificationEnabled()
-            binding.tvProfileBadge.text = "👑 VIP Seumur Hidup"
-            binding.tvProfileBadge.setTextColor(0xFFFBBF24.toInt())
+            binding.tvProfileBadge.text = "● $planLabel"
+            binding.tvProfileBadge.setTextColor(
+                androidx.core.content.ContextCompat.getColor(requireContext(), R.color.vip_gold)
+            )
         } else {
-            binding.tvPremiumCardTitle.text = "CinemaHub VIP Seumur Hidup"
-            binding.tvPremiumCardSubtitle.text = "Streaming 1080p FHD, Watchlist Tanpa Batas, & Rilis Baru"
-            binding.btnPremiumAction.text = "Upgrade ke VIP — Rp 10.000 (Seumur Hidup)"
-            binding.btnPremiumAction.setBackgroundColor(0xFFFBBF24.toInt())
+            binding.tvPremiumCardTitle.text = "CinemaHub VIP"
+            binding.tvPremiumCardSubtitle.text = "Unduh MP4 Offline, Streaming 1080p & Watchlist Tanpa Batas"
+            binding.btnPremiumAction.text = "Upgrade ke VIP — Mulai Rp 5.000"
+            binding.btnPremiumAction.setBackgroundColor(
+                androidx.core.content.ContextCompat.getColor(requireContext(), R.color.vip_gold)
+            )
             binding.layoutNotificationToggle.visibility = View.GONE
         }
+
+        // Tampilkan Dashboard Admin hanya jika login dengan Google anindrazuhairm@gmail.com
+        val isAdmin = com.cinemahub.app.core.premium.PremiumManager.isAdminUser(requireContext())
+        binding.cardAdminDashboard.visibility = if (isAdmin) View.VISIBLE else View.GONE
 
         loadWishlistData()
     }
 
+    private fun setupCollectionTabs() {
+        binding.chipGroupCollections.setOnCheckedStateChangeListener { _, checkedIds ->
+            activeCollection = when (checkedIds.firstOrNull()) {
+                R.id.chipColFavorites -> WishlistManager.CollectionCategory.FAVORITES
+                R.id.chipColWatchLater -> WishlistManager.CollectionCategory.WATCH_LATER
+                R.id.chipColRecent -> WishlistManager.CollectionCategory.RECENTLY_WATCHED
+                else -> WishlistManager.CollectionCategory.MY_LIST
+            }
+            // Tampilkan Dashboard Admin hanya jika login dengan Google anindrazuhairm@gmail.com
+        val isAdmin = com.cinemahub.app.core.premium.PremiumManager.isAdminUser(requireContext())
+        binding.cardAdminDashboard.visibility = if (isAdmin) View.VISIBLE else View.GONE
+
+        loadWishlistData()
+        }
+    }
+
     private fun loadWishlistData() {
-        val list = wishlistManager.getWishlist()
+        val list = wishlistManager.getCollection(activeCollection)
         val isPrem = com.cinemahub.app.core.premium.PremiumManager.isPremium(requireContext())
-        val limitSuffix = if (isPrem) "" else " / ${com.cinemahub.app.core.premium.PremiumManager.FREE_WATCHLIST_LIMIT}"
+        val limitSuffix = if (!isPrem && activeCollection == WishlistManager.CollectionCategory.MY_LIST) {
+            " / ${com.cinemahub.app.core.premium.PremiumManager.FREE_WATCHLIST_LIMIT}"
+        } else {
+            ""
+        }
         binding.tvWishlistCount.text = "${list.size}$limitSuffix Film"
 
         if (list.isEmpty()) {
@@ -272,10 +313,7 @@ class ProfileFragment : Fragment() {
     }
 
     private fun openDetail(movie: Movie) {
-        val intent = Intent(requireContext(), MovieDetailActivity::class.java).apply {
-            putExtra(MovieDetailActivity.EXTRA_MOVIE_ID, movie.id)
-        }
-        startActivity(intent)
+        com.cinemahub.app.ui.detail.MovieDetailFloatingDialog.show(parentFragmentManager, movie)
     }
 
     override fun onDestroyView() {

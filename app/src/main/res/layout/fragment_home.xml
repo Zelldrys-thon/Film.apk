@@ -23,82 +23,109 @@
         android:clipToPadding="false"
         android:paddingBottom="90dp">
 
-        <LinearLayout
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_height="wrap_content">
 
-            <!-- App Header Bar -->
+            <!-- Dynamic Ambient Glow Layer (tinted live from active Hero movie artwork) -->
+            <View
+                android:id="@+id/viewHomeAmbientBg"
+                android:layout_width="match_parent"
+                android:layout_height="440dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+            <!-- VPLUS-Clean Single-Line App Header Bar -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="16dp"
-                android:paddingTop="16dp"
-                android:paddingBottom="12dp">
+                android:paddingTop="14dp"
+                android:paddingBottom="10dp">
 
-                <!-- Logo & Title -->
+                <!-- Crisp Brand Mark (Single Line, Zero Wrap) -->
                 <ImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:layout_marginEnd="10dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="@null"
-                    android:src="@drawable/ic_movie" />
+                    android:src="@drawable/ic_movie"
+                    app:tint="@color/cinema_primary" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-black"
-                        android:letterSpacing="0.08"
-                        android:text="CINEHUB"
-                        android:textColor="@color/text_primary"
-                        android:textSize="20sp" />
+                        android:letterSpacing="0.06"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="CINE"
+                        android:textColor="#FFFFFF"
+                        android:textSize="19sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Katalog Bioskop &amp; TMDB API"
-                        android:textColor="@color/text_muted"
-                        android:textSize="11sp" />
+                        android:fontFamily="sans-serif-black"
+                        android:letterSpacing="0.06"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="HUB"
+                        android:textColor="@color/cinema_primary"
+                        android:textSize="19sp" />
                 </LinearLayout>
 
-                <!-- GitHub Auto-Update / Sync Button -->
-                <ImageButton
-                    android:id="@+id/btnGithubUpdate"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@drawable/bg_circular_button"
-                    android:contentDescription="Sinkronisasi Pembaruan GitHub"
-                    android:padding="9dp"
-                    android:src="@drawable/ic_sync_update" />
-
-                <!-- Search Quick Button -->
-                <ImageButton
+                <!-- Compact VPLUS Search Pill -->
+                <LinearLayout
                     android:id="@+id/btnQuickSearch"
-                    android:layout_width="40dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="40dp"
                     android:layout_marginEnd="8dp"
-                    android:background="@drawable/bg_circular_button"
-                    android:contentDescription="@string/nav_search"
-                    android:padding="9dp"
-                    android:src="@drawable/ic_search" />
+                    android:background="@drawable/bg_glass_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp">
 
-                <!-- Settings Button (Pojok Kanan Atas) -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="Cari..."
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp" />
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@string/nav_search"
+                        android:src="@drawable/ic_search"
+                        app:tint="#E2E8F0" />
+                </LinearLayout>
+
+                <!-- Floating Navigation Dropdown Trigger -->
                 <ImageButton
-                    android:id="@+id/btnSettings"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:id="@+id/btnHomeMenu"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
                     android:background="@drawable/bg_circular_button"
-                    android:contentDescription="Pengaturan"
-                    android:padding="9dp"
+                    android:contentDescription="Menu navigasi cepat"
+                    android:padding="10dp"
                     android:src="@drawable/ic_settings" />
             </LinearLayout>
 
@@ -176,203 +203,68 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Film Unggulan (Hero Banner) -->
-            <com.google.android.material.card.MaterialCardView
+            <!-- Full-Bleed Swipeable Hero Showcase Carousel -->
+            <FrameLayout
                 android:id="@+id/cardFeatured"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/hero_banner_height"
-                android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
-                android:layout_marginTop="4dp"
-                android:layout_marginBottom="24dp"
-                android:clickable="true"
-                android:focusable="true"
-                app:cardBackgroundColor="@color/bg_surface"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="8dp"
-                app:strokeColor="#2E7DD3FC"
-                app:strokeWidth="1dp">
+                android:layout_height="wrap_content"
+                android:layout_marginTop="0dp"
+                android:layout_marginBottom="16dp">
 
-                <FrameLayout
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvHeroShowcase"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent">
+                    android:layout_height="@dimen/hero_banner_height"
+                    android:clipToPadding="false" />
 
-                    <!-- Featured Backdrop Image -->
-                    <ImageView
-                        android:id="@+id/ivFeaturedBG"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/placeholder_backdrop"
-                        android:contentDescription="@null"
-                        android:scaleType="centerCrop" />
+                <!-- Quiet Top-Right Hero Controls (no bulky border clutter) -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginEnd="16dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                    <!-- Top Scrim Overlay -->
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="70dp"
-                        android:layout_gravity="top"
-                        android:background="#66060A12" />
-
-                    <!-- Bottom Scrim Overlay -->
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="180dp"
-                        android:layout_gravity="bottom"
-                        android:background="@drawable/bg_gradient_scrim" />
-
-                    <!-- Featured Tag (Top Left) -->
                     <TextView
+                        android:id="@+id/tvHeroSlideCounter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="top|start"
-                        android:layout_margin="14dp"
-                        android:background="@drawable/bg_button_primary"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_glass_pill"
+                        android:fontFamily="sans-serif-bold"
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="4dp"
-                        android:text="★ FILM UNGGULAN"
-                        android:textColor="@color/text_primary"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
+                        android:textColor="#E6FFFFFF"
+                        android:textSize="11sp"
+                        tools:text="1 / 8" />
 
-                    <!-- Randomize Movie Button (Top Right) -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnRandomMovie"
                         android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:layout_gravity="top|end"
-                        android:layout_margin="12dp"
-                        android:backgroundTint="#B3000000"
-                        android:text="🎲 Acak Film"
-                        android:textColor="@color/text_primary"
+                        android:layout_height="34dp"
+                        android:backgroundTint="#80080A10"
+                        android:fontFamily="sans-serif-medium"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="11dp"
+                        android:text="Acak"
+                        android:textAllCaps="false"
+                        android:textColor="#E6FFFFFF"
                         android:textSize="11sp"
-                        app:cornerRadius="18dp"
-                        app:strokeColor="@color/stroke_card"
+                        app:cornerRadius="999dp"
+                        app:icon="@drawable/ic_shuffle"
+                        app:iconPadding="4dp"
+                        app:iconSize="13dp"
+                        app:iconTint="#FFFFFF"
+                        app:strokeColor="#30FFFFFF"
                         app:strokeWidth="1dp" />
+                </LinearLayout>
+            </FrameLayout>
 
-                    <!-- Featured Info Content (Bottom) -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="bottom"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:id="@+id/tvFeaturedTitle"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:fontFamily="sans-serif-black"
-                            android:maxLines="2"
-                            android:textColor="@color/text_primary"
-                            android:textSize="22sp"
-                            tools:text="Dune: Part Two" />
-
-                        <!-- Meta row (Rating, Year, Duration, Genre) -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <ImageView
-                                android:layout_width="14dp"
-                                android:layout_height="14dp"
-                                android:layout_marginEnd="4dp"
-                                android:contentDescription="@null"
-                                android:src="@drawable/ic_star" />
-
-                            <TextView
-                                android:id="@+id/tvFeaturedRating"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textColor="@color/cinema_rating"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                tools:text="8.6" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginHorizontal="6dp"
-                                android:text="•"
-                                android:textColor="@color/text_muted" />
-
-                            <TextView
-                                android:id="@+id/tvFeaturedYear"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="13sp"
-                                tools:text="2024" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginHorizontal="6dp"
-                                android:text="•"
-                                android:textColor="@color/text_muted" />
-
-                            <TextView
-                                android:id="@+id/tvFeaturedGenre"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:ellipsize="end"
-                                android:maxLines="1"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="13sp"
-                                tools:text="Sci-Fi, Aksi" />
-                        </LinearLayout>
-
-                        <!-- Actions row -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnFeaturedWatch"
-                                android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginEnd="8dp"
-                                android:layout_weight="1"
-                                android:backgroundTint="@color/cinema_primary"
-                                android:fontFamily="sans-serif-medium"
-                                android:text="@string/btn_watch"
-                                android:textAllCaps="false"
-                                android:textColor="@color/text_primary"
-                                android:textSize="13sp"
-                                app:cornerRadius="10dp"
-                                app:icon="@drawable/ic_play"
-                                app:iconGravity="textStart"
-                                app:iconPadding="6dp"
-                                app:iconSize="18dp"
-                                app:iconTint="@color/text_primary" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnFeaturedDetail"
-                                android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_weight="1"
-                                android:backgroundTint="@color/bg_surface_elevated"
-                                android:fontFamily="sans-serif-medium"
-                                android:text="@string/btn_detail"
-                                android:textAllCaps="false"
-                                android:textColor="@color/text_primary"
-                                android:textSize="13sp"
-                                app:cornerRadius="10dp"
-                                app:strokeColor="@color/stroke_card"
-                                app:strokeWidth="1dp" />
-
-                        </LinearLayout>
-
-                    </LinearLayout>
-
-                </FrameLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Filter Kategori / Genre -->
+            <!-- VPLUS-Style Clean Category Filter Pills -->
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -385,6 +277,7 @@
                     android:id="@+id/chipGroupGenre"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    app:chipSpacingHorizontal="8dp"
                     app:singleLine="true"
                     app:singleSelection="true">
 
@@ -392,66 +285,114 @@
                         android:id="@+id/chipAll"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="36dp"
                         android:checked="true"
-                        android:text="Semua Film"
-                        android:textColor="@color/text_primary" />
+                        android:text="Semua"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        app:checkedIconVisible="false"
+                        app:chipBackgroundColor="@color/vplus_chip_bg"
+                        app:chipCornerRadius="999dp"
+                        app:chipStrokeColor="@color/vplus_chip_stroke"
+                        app:chipStrokeWidth="1dp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipAction"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="36dp"
                         android:text="Aksi"
-                        android:textColor="@color/text_primary" />
+                        android:textColor="#E2E8F0"
+                        android:textSize="12sp"
+                        app:checkedIconVisible="false"
+                        app:chipBackgroundColor="@color/vplus_chip_bg"
+                        app:chipCornerRadius="999dp"
+                        app:chipStrokeColor="@color/vplus_chip_stroke"
+                        app:chipStrokeWidth="1dp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipComedy"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="36dp"
                         android:text="Komedi"
-                        android:textColor="@color/text_primary" />
+                        android:textColor="#E2E8F0"
+                        android:textSize="12sp"
+                        app:checkedIconVisible="false"
+                        app:chipBackgroundColor="@color/vplus_chip_bg"
+                        app:chipCornerRadius="999dp"
+                        app:chipStrokeColor="@color/vplus_chip_stroke"
+                        app:chipStrokeWidth="1dp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipHorror"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="36dp"
                         android:text="Horor"
-                        android:textColor="@color/text_primary" />
+                        android:textColor="#E2E8F0"
+                        android:textSize="12sp"
+                        app:checkedIconVisible="false"
+                        app:chipBackgroundColor="@color/vplus_chip_bg"
+                        app:chipCornerRadius="999dp"
+                        app:chipStrokeColor="@color/vplus_chip_stroke"
+                        app:chipStrokeWidth="1dp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipScifi"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="36dp"
                         android:text="Sci-Fi"
-                        android:textColor="@color/text_primary" />
+                        android:textColor="#E2E8F0"
+                        android:textSize="12sp"
+                        app:checkedIconVisible="false"
+                        app:chipBackgroundColor="@color/vplus_chip_bg"
+                        app:chipCornerRadius="999dp"
+                        app:chipStrokeColor="@color/vplus_chip_stroke"
+                        app:chipStrokeWidth="1dp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipDrama"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="36dp"
                         android:text="Drama"
-                        android:textColor="@color/text_primary" />
+                        android:textColor="#E2E8F0"
+                        android:textSize="12sp"
+                        app:checkedIconVisible="false"
+                        app:chipBackgroundColor="@color/vplus_chip_bg"
+                        app:chipCornerRadius="999dp"
+                        app:chipStrokeColor="@color/vplus_chip_stroke"
+                        app:chipStrokeWidth="1dp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipAnimation"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="36dp"
                         android:text="Animasi"
-                        android:textColor="@color/text_primary" />
+                        android:textColor="#E2E8F0"
+                        android:textSize="12sp"
+                        app:checkedIconVisible="false"
+                        app:chipBackgroundColor="@color/vplus_chip_bg"
+                        app:chipCornerRadius="999dp"
+                        app:chipStrokeColor="@color/vplus_chip_stroke"
+                        app:chipStrokeWidth="1dp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipRomance"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="36dp"
                         android:text="Romantis"
-                        android:textColor="@color/text_primary" />
+                        android:textColor="#E2E8F0"
+                        android:textSize="12sp"
+                        app:checkedIconVisible="false"
+                        app:chipBackgroundColor="@color/vplus_chip_bg"
+                        app:chipCornerRadius="999dp"
+                        app:chipStrokeColor="@color/vplus_chip_stroke"
+                        app:chipStrokeWidth="1dp" />
 
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
@@ -508,7 +449,7 @@
                     tools:listitem="@layout/item_continue_watching" />
             </LinearLayout>
 
-            <!-- 1. Film Populer Section -->
+            <!-- 1. Untukmu Section -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -525,21 +466,21 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-bold"
-                        android:text="@string/popular_movies"
+                        android:text="@string/for_you_movies"
                         android:textColor="@color/text_primary"
                         android:textSize="17sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Paling banyak dicari penonton bioskop"
+                        android:text="Kartun &amp; superhero favorit: Spider-Man, Frozen, Avengers, Kung Fu Panda, Toy Story"
                         android:textColor="@color/text_muted"
                         android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
 
             <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvPopularMovies"
+                android:id="@+id/rvForYouMovies"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
@@ -680,6 +621,159 @@
                 tools:listitem="@layout/item_movie_card" />
 
         </LinearLayout>
+        </FrameLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <!-- Floating Navigation Dropdown Scrim -->
+    <View
+        android:id="@+id/viewHomeMenuScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#6604060B"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone" />
+
+    <!-- Glassmorphic Floating Navigation Menu Panel -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardHomeFloatingMenu"
+        android:layout_width="224dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="62dp"
+        android:layout_marginEnd="16dp"
+        android:elevation="20dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#F2101420"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="18dp"
+        app:strokeColor="#38FFFFFF"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingVertical="6dp">
+
+            <LinearLayout
+                android:id="@+id/menuItemDiscovery"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="12dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_expand"
+                    app:tint="@color/cinema_primary" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Discovery Sinematik"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/menuItemWatchParty"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="12dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_movie"
+                    app:tint="@color/vip_gold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Watch Party"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/menuItemUpdate"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="12dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_sync_update"
+                    app:tint="@color/text_secondary" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Cek Update"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="4dp"
+                android:background="@color/divider_color" />
+
+            <LinearLayout
+                android:id="@+id/menuItemSettings"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="12dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_settings"
+                    app:tint="@color/text_secondary" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Pengaturan"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
