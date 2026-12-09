@@ -42,7 +42,7 @@ android {
         val githubRepo = localProperties.getProperty("GITHUB_REPO") ?: "Zelldrys-thon/Film.apk"
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
 
-        val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "http://192.168.18.154:3000/"
+        val backendUrl = localProperties.getProperty("BACKEND_URL") ?: "https://film-apk.vercel.app/"
         buildConfigField("String", "BACKEND_URL", "\"$backendUrl\"")
     }
 
