@@ -74,6 +74,32 @@ function changeDeveloperPassword(currentPassword, newPassword) {
   return { success: true, message: 'Password developer berhasil diperbarui.' };
 }
 
+// Kunci HMAC deterministik untuk token stateless agar valid di semua instance serverless (Vercel)
+function getTokenSigningKey() {
+  const seed = process.env.SESSION_SECRET || process.env.DEVELOPER_PASSWORD || DEFAULT_DEVELOPER_PASSWORD;
+  return crypto.createHash('sha256').update(`cinemahub-session:${seed}`).digest();
+}
+
+function createSignedToken(expiresAtMs) {
+  const nonce = crypto.randomBytes(16).toString('hex');
+  const payload = `${expiresAtMs}.${nonce}`;
+  const sig = crypto.createHmac('sha256', getTokenSigningKey()).update(payload).digest('hex');
+  return `${payload}.${sig}`;
+}
+
+function verifySignedToken(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) return false;
+  const [expStr, nonce, sigHex] = parts;
+  const expMs = Number(expStr);
+  if (!Number.isFinite(expMs) || Date.now() > expMs || !nonce || !sigHex) return false;
+  const expectedHex = crypto.createHmac('sha256', getTokenSigningKey()).update(`${expStr}.${nonce}`).digest('hex');
+  const bufA = Buffer.from(sigHex, 'hex');
+  const bufB = Buffer.from(expectedHex, 'hex');
+  if (bufA.length !== bufB.length || bufA.length === 0) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function authenticateDeveloper(req, password) {
   const ip = getClientIp(req);
   const now = Date.now();
@@ -96,11 +122,12 @@ function authenticateDeveloper(req, password) {
   // Login berhasil, reset failed attempts
   failedAttempts.delete(ip);
 
-  // Buat secure session token (24 jam)
-  const token = crypto.randomBytes(32).toString('hex');
+  // Buat stateless signed session token (24 jam) + simpan di memory cache
+  const expiresAt = now + (24 * 60 * 60 * 1000);
+  const token = createSignedToken(expiresAt);
   activeSessions.set(token, {
     createdAt: now,
-    expiresAt: now + (24 * 60 * 60 * 1000)
+    expiresAt
   });
 
   return { success: true, token };
@@ -108,6 +135,8 @@ function authenticateDeveloper(req, password) {
 
 function isValidToken(token) {
   if (!token || typeof token !== 'string') return false;
+  if (verifySignedToken(token)) return true;
+
   const session = activeSessions.get(token);
   if (!session) return false;
 
