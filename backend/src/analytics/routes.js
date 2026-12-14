@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const express = require('express');
 const path = require('path');
 const analyticsService = require('./service');
+const neonVouchers = require('./neonVoucherStore');
+const neonPayments = require('./neonPaymentStore');
 const { authenticateDeveloper, requireDeveloperAuth, changeDeveloperPassword } = require('./auth');
 
 const router = express.Router();
@@ -107,7 +109,7 @@ router.get('/api/developer/crashes', requireDeveloperAuth, (req, res) => {
 
 // Info Pembayaran BCA, QRIS & Paket VIP Dinamis dari Backend
 router.get('/api/premium/info', (req, res) => {
-  res.json(analyticsService.getPaymentConfig());
+  res.json({ ...analyticsService.getPaymentConfig(), qris_mode: 'STATIC_MANUAL', qris_dynamic_enabled: false });
 });
 
 router.get('/api/premium/packages', (req, res) => {
@@ -118,120 +120,92 @@ router.get('/api/premium/packages', (req, res) => {
 });
 
 // Cek status keaktifan Premium perangkat
-router.post('/api/premium/verify', (req, res) => {
+router.post('/api/premium/verify', async (req, res) => {
   const { device_id } = req.body || {};
   if (!device_id) {
     return res.status(400).json({ is_premium: false, message: 'device_id wajib disertakan.' });
   }
-  const result = analyticsService.checkDevicePremium(device_id);
-  res.json(result);
+  try {
+    const vip = await neonVouchers.status(device_id);
+    res.json(vip || analyticsService.checkDevicePremium(device_id));
+  } catch (_) { res.status(503).json({ message: 'Server VIP tidak tersedia.' }); }
 });
 
 // Buat transaksi pembayaran VIP (nominal dihitung backend dari tabel vip_packages)
-router.post('/api/premium/checkout', (req, res) => {
+router.post('/api/premium/checkout', async (req, res) => {
   const { device_id, user_id, plan_type, method } = req.body || {};
-  const result = analyticsService.createPaymentOrder({
-    deviceId: user_id || device_id,
-    planType: plan_type || 'VIP_30',
-    method: method || 'BCA_TRANSFER'
-  });
-  if (!result.success) {
-    return res.status(400).json(result);
-  }
-  res.json(result);
+  const plan = analyticsService.getVipPlans(false).find(p => p.id === String(plan_type || 'VIP_30').toUpperCase());
+  if (!plan) return res.status(400).json({ success: false, message: 'Paket VIP tidak tersedia.' });
+  try { const result = await neonPayments.create(user_id || device_id, plan, method || 'BCA_TRANSFER'); res.status(result.success ? 200 : 400).json(result); }
+  catch (_) { res.status(503).json({ success: false, message: 'Server pembayaran belum tersedia.' }); }
 });
 
 // Daftar riwayat transaksi milik pengguna
-router.get('/api/premium/orders', (req, res) => {
+router.get('/api/premium/orders', async (req, res) => {
   const deviceId = req.query.device_id || req.query.user_id || '';
   if (!deviceId) {
     return res.status(400).json({ success: false, message: 'device_id wajib disertakan.' });
   }
-  res.json({ success: true, orders: analyticsService.listUserTransactions(deviceId) });
+  try { res.json({ success: true, orders: await neonPayments.list(deviceId) }); }
+  catch (_) { res.status(503).json({ success: false, message: 'Server pembayaran belum tersedia.' }); }
 });
 
 // Polling status pembayaran order (cek kepemilikan jika device_id dikirim)
-router.get('/api/premium/orders/:orderId/status', (req, res) => {
+router.get('/api/premium/orders/:orderId/status', async (req, res) => {
   const requesterId = req.query.device_id || req.query.user_id || null;
-  const result = analyticsService.getPaymentOrderStatus(req.params.orderId, requesterId);
-  if (!result.success) {
-    return res.status(result.statusCode || 404).json(result);
-  }
-  res.json(result);
+  try { const result = await neonPayments.getStatus(req.params.orderId, requesterId); res.status(result.success ? 200 : 404).json(result); }
+  catch (_) { res.status(503).json({ success: false, message: 'Server pembayaran belum tersedia.' }); }
 });
 
 // Kirim bukti pembayaran manual (BCA Transfer / QRIS Statis) -> status WAITING_VERIFICATION
-router.post('/api/premium/orders/:orderId/proof', (req, res) => {
-  const { device_id, user_id, claimed_amount, sender_name, reference_note, file_base64, mime_type } = req.body || {};
-  const result = analyticsService.submitPaymentProof({
-    orderId: req.params.orderId,
-    deviceId: user_id || device_id,
-    claimedAmount: claimed_amount,
-    senderName: sender_name,
-    referenceNote: reference_note,
-    fileBase64: file_base64,
-    mimeType: mime_type
-  });
-  if (!result.success) {
-    return res.status(result.statusCode || 400).json(result);
-  }
-  res.json(result);
+router.post('/api/premium/orders/:orderId/proof', async (req, res) => {
+  try { const result = await neonPayments.submitProof(req.params.orderId, req.body || {}); res.status(result.success ? 200 : 400).json(result); }
+  catch (_) { res.status(503).json({ success: false, message: 'Server pembayaran belum tersedia.' }); }
 });
 
 // Webhook notifikasi otomatis dari Payment Gateway (Midtrans) dengan validasi signature + nominal + idempotency
 router.post('/api/premium/webhook', (req, res) => {
-  const { order_id, transaction_status, status_code, gross_amount, signature_key, transaction_id } = req.body || {};
-  const result = analyticsService.processGatewayWebhook({
-    orderId: order_id,
-    transactionStatus: transaction_status,
-    statusCode: status_code,
-    grossAmount: gross_amount,
-    signatureKey: signature_key,
-    transactionId: transaction_id
-  });
-  if (!result.success) {
-    return res.status(result.statusCode || 400).json(result);
-  }
-  res.json(result);
+  res.status(409).json({ success: false, message: 'Pembayaran saat ini diverifikasi manual oleh admin.' });
 });
 
 // Redeem / Klaim kode voucher lisensi
-router.post('/api/premium/redeem', (req, res) => {
+router.post('/api/premium/redeem', async (req, res) => {
   const { code, device_id } = req.body || {};
   if (!code || !device_id) {
     return res.status(400).json({ success: false, message: 'Kode voucher dan Device ID wajib diisi.' });
   }
-  const result = analyticsService.redeemLicense(code, device_id);
-  if (!result.success) {
-    return res.status(400).json(result);
-  }
-  res.json(result);
+  try {
+    const result = await neonVouchers.redeem(code, device_id);
+    res.status(result.success ? 200 : 400).json(result);
+  } catch (_) { res.status(503).json({ success: false, message: 'Server voucher belum tersedia.' }); }
 });
 
 // ==========================================
 // 5. DEVELOPER PREMIUM MANAGEMENT (Terproteksi)
 // ==========================================
 
-router.get('/api/developer/premium/licenses', requireDeveloperAuth, (req, res) => {
-  const list = analyticsService.listLicenses();
-  res.json(list);
+router.get('/api/developer/premium/licenses', requireDeveloperAuth, async (req, res) => {
+  try { res.json(await neonVouchers.list()); }
+  catch (_) { res.status(503).json({ success: false, message: 'Server voucher belum tersedia.' }); }
 });
 
-router.post('/api/developer/premium/licenses/generate', requireDeveloperAuth, (req, res) => {
+router.post('/api/developer/premium/licenses/generate', requireDeveloperAuth, async (req, res) => {
   const { custom_code, notes, plan_type } = req.body || {};
   try {
-    const result = analyticsService.createLicense(custom_code, notes, plan_type || 'LIFETIME');
+    const plan = analyticsService.getVipPlans(true).find(p => p.id === String(plan_type || 'LIFETIME').toUpperCase() && p.status === 'ACTIVE');
+    if (!plan) return res.status(400).json({ success: false, message: 'Paket tidak tersedia.' });
+    const result = await neonVouchers.create(plan);
     res.json(result);
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(503).json({ success: false, message: 'Server voucher belum tersedia.' });
   }
 });
 
-router.post('/api/developer/premium/licenses/revoke', requireDeveloperAuth, (req, res) => {
+router.post('/api/developer/premium/licenses/revoke', requireDeveloperAuth, async (req, res) => {
   const { code } = req.body || {};
   if (!code) return res.status(400).json({ success: false, message: 'Kode lisensi diperlukan.' });
-  const result = analyticsService.revokeLicense(code);
-  res.json(result);
+  try { const result = await neonVouchers.revoke(code); res.status(result.success ? 200 : 400).json(result); }
+  catch (_) { res.status(503).json({ success: false, message: 'Server voucher belum tersedia.' }); }
 });
 
 router.get('/api/developer/premium/devices', requireDeveloperAuth, (req, res) => {
@@ -263,21 +237,28 @@ router.post('/api/developer/premium/packages', requireDeveloperAuth, (req, res) 
   res.json(result);
 });
 
-router.get('/api/developer/premium/orders', requireDeveloperAuth, (req, res) => {
-  res.json(analyticsService.listPaymentOrders());
+router.get('/api/developer/premium/orders', requireDeveloperAuth, async (req, res) => {
+  try { res.json(await neonPayments.list()); }
+  catch (_) { res.status(503).json({ success: false, message: 'Server pembayaran belum tersedia.' }); }
 });
 
-router.post('/api/developer/premium/orders/:orderId/confirm', requireDeveloperAuth, (req, res) => {
-  const result = analyticsService.confirmPaymentOrder(req.params.orderId, 'ADMIN_DASHBOARD');
-  if (!result.success) return res.status(400).json(result);
-  res.json(result);
+router.post('/api/developer/premium/orders/:orderId/confirm', requireDeveloperAuth, async (req, res) => {
+  try { const result = await neonPayments.review(req.params.orderId, true); res.status(result.success ? 200 : 400).json(result); }
+  catch (_) { res.status(503).json({ success: false, message: 'Server pembayaran belum tersedia.' }); }
 });
 
-router.post('/api/developer/premium/orders/:orderId/reject', requireDeveloperAuth, (req, res) => {
+router.post('/api/developer/premium/orders/:orderId/reject', requireDeveloperAuth, async (req, res) => {
   const { reason } = req.body || {};
-  const result = analyticsService.rejectPaymentOrder(req.params.orderId, reason, 'ADMIN_DASHBOARD');
-  if (!result.success) return res.status(400).json(result);
-  res.json(result);
+  try { const result = await neonPayments.review(req.params.orderId, false, reason); res.status(result.success ? 200 : 400).json(result); }
+  catch (_) { res.status(503).json({ success: false, message: 'Server pembayaran belum tersedia.' }); }
+});
+
+router.get('/api/developer/premium/orders/:orderId/proof', requireDeveloperAuth, async (req, res) => {
+  try {
+    const proof = await neonPayments.proof(req.params.orderId);
+    if (!proof || !proof.proof_data) return res.status(404).json({ success: false, message: 'Bukti tidak ditemukan.' });
+    res.set('X-Content-Type-Options', 'nosniff').type(proof.proof_mime).send(proof.proof_data);
+  } catch (_) { res.status(503).json({ success: false, message: 'Server pembayaran belum tersedia.' }); }
 });
 
 router.post('/api/developer/premium/orders/:orderId/refund', requireDeveloperAuth, (req, res) => {
