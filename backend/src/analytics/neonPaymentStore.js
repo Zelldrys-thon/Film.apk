@@ -75,7 +75,7 @@ async function review(orderId, approve, reason) {
     await client.query('BEGIN');
     const { rows } = await client.query('SELECT * FROM cinehub_payments WHERE order_id=$1 FOR UPDATE', [orderId]);
     const o = rows[0];
-    if (!o || o.status !== 'WAITING_VERIFICATION') { await client.query('ROLLBACK'); return { success: false, message: 'Transaksi tidak sedang menunggu verifikasi.' }; }
+    if (!o || !['PENDING', 'WAITING_VERIFICATION'].includes(o.status)) { await client.query('ROLLBACK'); return { success: false, message: 'Transaksi tidak sedang menunggu keputusan admin.' }; }
     const now = Date.now();
     if (approve) {
       await client.query('INSERT INTO cinehub_vip_device_locks (device_id) VALUES ($1) ON CONFLICT DO NOTHING', [o.device_id]);
