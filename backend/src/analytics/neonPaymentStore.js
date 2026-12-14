@@ -50,9 +50,9 @@ async function submitProof(orderId, body) {
   if (!device || sender.length < 2 || sender.length > 80) return { success: false, message: 'ID perangkat dan nama pengirim wajib diisi.' };
   if (!['image/jpeg','image/jpg','image/png','image/webp'].includes(mime) || !bytes.length || bytes.length > 2 * 1024 * 1024) return { success: false, message: 'Bukti gambar JPG, PNG, atau WEBP maksimal 2 MB wajib diunggah.' };
   const result = await pool.query(`UPDATE cinehub_payments SET status='WAITING_VERIFICATION',sender_name=$3,reference_note=$4,proof_mime=$5,proof_data=$6
-    WHERE order_id=$1 AND device_id=$2 AND status='PENDING' AND expires_at>$7 AND amount=$8 RETURNING order_id`,
-    [orderId, device, sender, String(body.reference_note || '').slice(0, 300), mime, bytes, Date.now(), Number(body.claimed_amount)]);
-  return result.rowCount ? { success: true, status: 'WAITING_VERIFICATION', message: 'Bukti diterima dan menunggu verifikasi admin.' } : { success: false, message: 'Transaksi tidak ditemukan, kedaluwarsa, atau nominal tidak sesuai.' };
+    WHERE order_id=$1 AND device_id=$2 AND status='PENDING' AND amount=$7 RETURNING order_id`,
+    [orderId, device, sender, String(body.reference_note || '').slice(0, 300), mime, bytes, Number(body.claimed_amount)]);
+  return result.rowCount ? { success: true, status: 'WAITING_VERIFICATION', message: 'Bukti diterima dan menunggu keputusan admin.' } : { success: false, message: 'Transaksi tidak ditemukan, sudah ditinjau, atau nominal tidak sesuai.' };
 }
 
 async function getStatus(orderId, deviceId) {

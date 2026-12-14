@@ -8,42 +8,6 @@ const { authenticateDeveloper, requireDeveloperAuth, changeDeveloperPassword } =
 
 const router = express.Router();
 
-// Temporary preview-only smoke test; operates exclusively on randomly named test devices.
-router.get('/api/premium/preview-smoke', async (req, res) => {
-  if (process.env.VERCEL_ENV !== 'preview') return res.status(404).end();
-  const { Pool } = require('pg');
-  const url = process.env.POSTGRES_DATABASE_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL;
-  const pool = new Pool({ connectionString: url, max: 1 });
-  const prefix = `cinehub-smoke-${crypto.randomBytes(16).toString('hex')}`;
-  const deviceA = prefix + '-a', deviceB = prefix + '-b', deviceC = prefix + '-c';
-  const devices = [deviceA, deviceB, deviceC];
-  let voucher;
-  let result;
-  try {
-    const plan = analyticsService.getVipPlans(false).find(p => p.id === 'VIP_30');
-    if (!plan) throw new Error('plan');
-    voucher = await neonVouchers.create(plan);
-    const first = await neonVouchers.redeem(voucher.code, deviceA);
-    const second = await neonVouchers.redeem(voucher.code, deviceB);
-    const order = await neonPayments.create(deviceC, plan, 'BCA_TRANSFER');
-    const listed = await neonPayments.list(deviceC);
-    const approved = await neonPayments.review(order.order_id, true);
-    const paymentStatus = await neonPayments.getStatus(order.order_id, deviceC);
-    const verified = await neonVouchers.status(deviceC);
-    result = { voucher: first.success && !second.success, orderListed: listed.some(o => o.order_id === order.order_id),
-      adminApprove: approved.success, activated: paymentStatus.is_premium && verified?.is_premium };
-  } catch (_) { result = { success: false, error: 'smoke-test-failed' }; }
-  try {
-    await pool.query('DELETE FROM cinehub_payments WHERE device_id = ANY($1::text[])', [devices]);
-    await pool.query('DELETE FROM cinehub_vip_devices WHERE device_id = ANY($1::text[])', [devices]);
-    await pool.query('DELETE FROM cinehub_vip_device_locks WHERE device_id = ANY($1::text[])', [devices]);
-    if (voucher?.code) await pool.query('DELETE FROM cinehub_vouchers WHERE code=$1 AND redeemed_by=$2', [voucher.code, deviceA]);
-    await pool.end();
-  } catch (_) { result = { success: false, error: 'test-cleanup-failed' }; }
-  if (result.success !== false) result.success = Object.values(result).every(Boolean);
-  res.status(result.success ? 200 : 503).json(result);
-});
-
 // ==========================================
 // 1. INGESTION TELEMETRY (Client -> Server)
 // ==========================================
