@@ -77,8 +77,11 @@ async function status(deviceId) {
   await ready();
   const { rows } = await pool.query('SELECT * FROM cinehub_vip_devices WHERE device_id=$1', [deviceId]);
   const v = rows[0], now = Date.now(), expires = Number(v?.expires_at || 0);
-  if (!v || (expires && expires <= now)) return null;
+  if (!v) return null;
+  if (expires && expires <= now) return { is_premium: false, expired: true, expires_at: expires, server_time: now };
   return { is_premium: true, license_code: v.code, plan_type: v.plan_type, vip_started_at: Number(v.started_at), expires_at: expires, server_time: now, status: 'ACTIVE' };
 }
 
-module.exports = { create, list, revoke, redeem, status };
+async function health() { await ready(); await pool.query('SELECT 1'); }
+
+module.exports = { create, list, revoke, redeem, status, health };

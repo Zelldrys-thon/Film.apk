@@ -105,4 +105,6 @@ async function proof(orderId) {
   return rows[0] || null;
 }
 
-module.exports = { create, submitProof, getStatus, review, list, proof };
+async function health() { await ready(); await pool.query('SELECT 1'); }
+
+module.exports = { create, submitProof, getStatus, review, list, proof, health };

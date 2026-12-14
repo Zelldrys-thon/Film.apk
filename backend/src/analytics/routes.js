@@ -119,6 +119,12 @@ router.get('/api/premium/packages', (req, res) => {
   });
 });
 
+// Readiness verifies that the shared storage is reachable; no customer data is returned.
+router.get('/api/premium/storage-health', async (req, res) => {
+  try { await neonVouchers.health(); await neonPayments.health(); res.json({ success: true }); }
+  catch (_) { res.status(503).json({ success: false }); }
+});
+
 // Cek status keaktifan Premium perangkat
 router.post('/api/premium/verify', async (req, res) => {
   const { device_id } = req.body || {};
@@ -127,7 +133,11 @@ router.post('/api/premium/verify', async (req, res) => {
   }
   try {
     const vip = await neonVouchers.status(device_id);
-    res.json(vip || analyticsService.checkDevicePremium(device_id));
+    if (vip) return res.json(vip);
+    const legacy = analyticsService.checkDevicePremium(device_id);
+    if (legacy.is_premium || legacy.expired) return res.json(legacy);
+    // The old server used ephemeral storage; absence cannot prove an existing VIP is invalid.
+    res.status(503).json({ message: 'Status VIP belum tersedia; coba kembali nanti.' });
   } catch (_) { res.status(503).json({ message: 'Server VIP tidak tersedia.' }); }
 });
 
