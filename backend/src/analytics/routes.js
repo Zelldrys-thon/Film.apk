@@ -4,6 +4,7 @@ const path = require('path');
 const analyticsService = require('./service');
 const neonVouchers = require('./neonVoucherStore');
 const neonPayments = require('./neonPaymentStore');
+const neonCommunity = require('./neonCommunityStore');
 const { authenticateDeveloper, requireDeveloperAuth, changeDeveloperPassword } = require('./auth');
 
 const router = express.Router();
@@ -101,6 +102,11 @@ router.get('/api/developer/retention', requireDeveloperAuth, (req, res) => {
 router.get('/api/developer/crashes', requireDeveloperAuth, (req, res) => {
   const crashes = analyticsService.getRecentCrashes(50);
   res.json(crashes);
+});
+
+router.get('/api/developer/visitors-downloads', requireDeveloperAuth, (req, res) => {
+  const scope = req.query.scope || '1.0.6+';
+  res.json(analyticsService.getVisitorsAndDownloads(scope));
 });
 
 // ==========================================
@@ -282,6 +288,72 @@ router.get('/api/developer/premium/proofs/:proofId', requireDeveloperAuth, (req,
   const proof = analyticsService.getPaymentProofFile(req.params.proofId);
   if (!proof) return res.status(404).json({ success: false, message: 'Bukti pembayaran tidak ditemukan.' });
   res.sendFile(proof.file_path);
+});
+
+// ==========================================
+// 5B. KOMUNITAS: KOMENTAR, FEED & REQUEST FILM
+// ==========================================
+router.get('/api/community/reviews', async (req, res) => {
+  try {
+    const data = await neonCommunity.listMovieReviews(req.query.movie_id, req.query.limit);
+    res.json({ success: true, ...data });
+  } catch (e) {
+    res.status(503).json({ success: false, message: 'Layanan ulasan belum tersedia.' });
+  }
+});
+
+router.post('/api/community/reviews', async (req, res) => {
+  try {
+    const result = await neonCommunity.createReview(req.body || {});
+    res.status(result.success ? 200 : (result.statusCode || 400)).json(result);
+  } catch (e) {
+    res.status(503).json({ success: false, message: 'Gagal menyimpan ulasan.' });
+  }
+});
+
+router.post('/api/community/reviews/:reviewId/like', async (req, res) => {
+  try {
+    const result = await neonCommunity.toggleReviewLike(req.params.reviewId, req.body?.device_id);
+    res.status(result.success ? 200 : 400).json(result);
+  } catch (e) {
+    res.status(503).json({ success: false, message: 'Gagal memperbarui like.' });
+  }
+});
+
+router.get('/api/community/feed', async (req, res) => {
+  try {
+    const reviews = await neonCommunity.listRecentFeed(req.query.limit || 15);
+    res.json({ success: true, reviews });
+  } catch (e) {
+    res.status(503).json({ success: false, message: 'Feed komunitas belum tersedia.' });
+  }
+});
+
+router.post('/api/community/requests', async (req, res) => {
+  try {
+    const result = await neonCommunity.createMovieRequest(req.body || {});
+    res.status(result.success ? 200 : (result.statusCode || 400)).json(result);
+  } catch (e) {
+    res.status(503).json({ success: false, message: 'Gagal mengirim request.' });
+  }
+});
+
+router.get('/api/developer/community/requests', requireDeveloperAuth, async (req, res) => {
+  try {
+    const requests = await neonCommunity.listRequests(req.query.limit || 60);
+    res.json({ success: true, requests });
+  } catch (e) {
+    res.status(503).json({ success: false, message: 'Daftar request belum tersedia.' });
+  }
+});
+
+router.post('/api/developer/community/requests/:requestId/resolve', requireDeveloperAuth, async (req, res) => {
+  try {
+    const result = await neonCommunity.resolveRequest(req.params.requestId, req.body?.status || 'RESOLVED');
+    res.status(result.success ? 200 : 400).json(result);
+  } catch (e) {
+    res.status(503).json({ success: false, message: 'Gagal memperbarui status request.' });
+  }
 });
 
 // ==========================================
